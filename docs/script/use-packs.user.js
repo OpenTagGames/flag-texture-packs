@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Flag texture packs
 // @namespace    flag-texture-packs
-// @version      1.3.1
+// @version      1.4.0
 // @description  Puts texture packs and mixes from the gallery on with one press, on the game's own textures page. It never runs inside a game.
 // @license      MIT
 // @homepageURL  https://opentaggames.github.io/flag-texture-packs/
@@ -19,11 +19,15 @@
 // ==/UserScript==
 
 /* What this script does:
-   - In the gallery: "Put it on" is kept here in the script, with your favorites and saved mixes. The page shows what is on.
-   - On the game's textures page: "My packs", a shelf for your own packs: save the textures you use now, paste the addresses of pictures,
-     or take packs from a line of text a friend sent you. There the script fills in the boxes and presses Import Textures for you.
-   What it keeps, in your browser only: what is on, favorites, saved mixes, the key, the list of packs (in the script's own store); your own
-   packs and two choices (localStorage of the textures page); the nine addresses for Undo (in the tab).
+   - In the gallery: "Put it on" opens the game's textures page. There the script fills in the nine boxes and presses Import Textures for you.
+     Only when that page has answered that it is saved does the script say that a pack is on. It never runs inside a game.
+   - The tiles of a mix come from several packs, but the game takes one picture for them: it shows those of the pack the walls are from.
+   - "Back to mine": puts the nine addresses back that stood there before the first pack.
+   - On the game's textures page: a shelf with every pack of the gallery, your favorites and saved mixes. One press puts a pack on: the script fills
+     in the nine boxes and presses Import Textures for you. "My packs" there is for packs of your own: save the textures you use now, paste the addresses of pictures,
+     or take packs from a line of text a friend sent you.
+   What it keeps, in your browser only: what is on, favorites, saved mixes, the key, your textures from before, the list of packs (in the script's own store); your own
+   packs and one choice (localStorage of the textures page); the nine addresses for Undo (in the tab).
    What it loads: the list of packs from the gallery once a day (names, colors and categories, never code), and the pictures of the packs.
    It reads nothing about you and sends nothing about you. What you share, you copy and send yourself.
    This is an unofficial fan script. It is not made by the makers of the game. */
@@ -76,10 +80,9 @@ function readMix(text, many = PARTS.length) {
   const ids = String(text).split('.'); if (ids.length === 1) while (ids.length < many) ids.push(ids[0]);
   return ids.length === many && ids.every((id) => /^_?[a-z0-9][a-z0-9-]{1,39}$/.test(id)) ? ids : null;
 }
-/* the nine addresses of a mix. A tiles picture out of several packs has no address of its own: it gets the address of the walls' pack with the
-   mix behind the #. The script lays it together when a game opens; without the script the game shows the walls' pack */
+/* the nine addresses of a mix, each a plain address of a picture. A tiles picture out of several packs has none: then it is that of the walls' pack */
 function mixAddresses(base, ids) {
-  const tiles = ids.slice(0, IN_TILES), at = { tiles: pictureAt(base, ids[0], 'tiles') + (tiles.every((id) => id === ids[0]) ? '' : `#mix=${tiles.join('.')}`) };
+  const at = { tiles: pictureAt(base, ids[0], 'tiles') };
   PARTS.slice(IN_TILES).forEach((p, i) => p.files.forEach((f) => { at[f] = pictureAt(base, ids[IN_TILES + i], f); }));
   return ['tiles', 'speedpad', 'speedpadred', 'speedpadblue', 'portal', 'portalred', 'portalblue', 'splats', 'gravitywell'].map((f) => at[f]);
 }
@@ -209,25 +212,25 @@ function surpriseMix(packs, pool) {
     GM_xmlhttpRequest({ method: 'GET', url: `${BASE}list.json`, anonymous: true, timeout: 15000, onload: (a) => { try { const l = JSON.parse(a.responseText); if (a.status === 200 && readList(l)) put('list', l); } catch { /* the old one stays */ } } });
   }
   const whole = (ids) => ids.every((id) => id === ids[0]), titleOf = (ids) => (whole(ids) ? byId.get(ids[0])?.name ?? 'A pack' : 'Your mix');
-  const getOn = () => { const t = get('on', ''); return t ? readMix(t) : null; }, setOn = (ids) => put('on', ids ? mixText(ids) : '');
+  /* what the game's textures page has saved: { mix, name }. A pack from outside the gallery has a name only. (Before 1.4.0 the key was 'on', and nobody had asked the game) */
+  const saved_ = () => { const s = get('saved', null) ?? {}; return { mix: typeof s.mix === 'string' ? s.mix : '', name: words(s.name) }; };
+  const getOn = () => { const t = saved_().mix; return t ? readMix(t) : null; }, setOn = (ids, name = '') => put('saved', { mix: ids ? mixText(ids) : '', name, at: Date.now() });
   function getLiked() { const l = get('liked', null); return { sent: !!l, packs: strings(l?.packs).filter((id) => readMix(id) && !id.includes('.')).slice(0, 2000), mixes: strings(l?.mixes).filter((m) => m.includes('.') && readMix(m)).slice(0, 500) }; }
-  const onChange = (then) => { if (typeof GM_addValueChangeListener === 'function') for (const key of ['on', 'liked']) GM_addValueChangeListener(key, () => then()); };
+  const onChange = (then) => { if (typeof GM_addValueChangeListener === 'function') for (const key of ['saved', 'liked']) GM_addValueChangeListener(key, () => then()); };
 
   /* ---------- in the gallery: the page asks, the script keeps ---------- */
   function inGallery() {
-    const tell = () => { const on = getOn(); window.postMessage({ flagPacks: 'script', state: JSON.stringify({ version: '1.3.1', on: on ? mixText(on) : '', liked: getLiked() }) }, location.origin); };
+    const tell = () => { const on = getOn(); window.postMessage({ flagPacks: 'script', state: JSON.stringify({ version: '1.4.0', on: on ? mixText(on) : '', name: saved_().name, liked: getLiked() }) }, location.origin); };
     window.addEventListener('message', (e) => {
       if (e.origin !== location.origin || e.data?.flagPacks !== 'page') return; const { ask, value } = e.data;
-      if (ask === 'wear') { const ids = readMix(value); if (ids) setOn(ids); } else if (ask === 'back') setOn(null);
-      else if (ask === 'liked') { try { const l = JSON.parse(value); put('liked', { packs: strings(l.packs), mixes: strings(l.mixes) }); } catch { return; } } else if (ask !== 'state') return;
+      if (ask === 'liked') { try { const l = JSON.parse(value); put('liked', { packs: strings(l.packs), mixes: strings(l.mixes) }); } catch { return; } } else if (ask !== 'state') return;
       tell();
     });
-    onChange(tell); renewList(true); document.documentElement.dataset.packScript = '1.3.1'; tell();
+    onChange(tell); renewList(true); document.documentElement.dataset.packScript = '1.4.0'; tell();
   }
   if (PAGES.some((page) => location.href.startsWith(page))) { inGallery(); return; }
 
-  /* ---------- in a game: the nine pictures, before the game reads them ---------- */
-  const NINE = ['tiles', 'speedpad', 'speedpadred', 'speedpadblue', 'portal', 'portalred', 'portalblue', 'splats', 'gravitywell'];
+  /* ---------- pictures of packs, drawn small ---------- */
   const once = new Map(), pictureOf = (src) => { if (!once.has(src)) { once.set(src, getPicture(src)); once.get(src).catch(() => once.delete(src)); } return once.get(src); };
   async function tilesOf(ids) { const pics = await Promise.all(ids.slice(0, IN_TILES).map((id) => pictureOf(pictureAt(BASE, id, 'tiles')))); return pics.every((p) => p === pics[0]) ? pics[0] : layTiles(pics); }
   /* a pack on the small map */
@@ -236,20 +239,11 @@ function surpriseMix(packs, pool) {
     g.fillStyle = '#0b0d12'; g.fillRect(0, 0, 640, 400);
     for (const step of SCENE) { const [sheet, x, y, size, toX, toY] = step.split(',').map((n) => parseInt(n, 36)); g.drawImage(pics[sheet], x, y, size, size, toX, toY, size, size); }
   }
-  /* one piece of a pack. HILL: a small hill of wall, column and row in tiles.png in steps of 20 pixels, then the place, in base 36 */
-  const HILL = 'hc12 bh13 ef03 ic22 5c32 bb33 cb23 6c42 9f53 ch43 eg04 bc14 hl15 0f05 cc24 bc34 hl35 il25 cc44 9g54 nf55 il45'.split(' ').map((q) => [...q].map((n) => parseInt(n, 36) * 20)), SPOTS = { floor: [520, 160], team: [560, 160], gates: [560, 120], button: [520, 240], bomb: [480, 40], spike: [480, 0], power: [480, 160], flags: [560, 40], balls: [560, 0] };
-  async function pieceOf(canvas, part, pack) {
-    canvas.width = canvas.height = 120; const g = canvas.getContext('2d'); g.fillStyle = pack.tags.includes('dark') ? '#2a2f36' : '#c9cdd2'; g.fillRect(0, 0, 120, 120); g.imageSmoothingQuality = 'high';
-    if (pack.row >= 0) { const s = await pictureOf(`${BASE}pieces/${part.k}.webp`); g.drawImage(s, 0, pack.row * 60, 60, 60, 0, 0, 120, 120); return; }
-    const s = await pictureOf(pictureAt(BASE, pack.id, part.files?.[0] ?? 'tiles'));
-    if (part.k === 'walls') { for (let n = 0; n < 9; n++) g.drawImage(s, 520, 160, 40, 40, (n % 3) * 40, Math.floor(n / 3) * 40, 40, 40); for (const [c, r, x, y] of HILL) g.drawImage(s, c, r, 20, 20, x, y, 20, 20); } else if (part.files) { const size = part.k === 'splats' ? 120 : 40; g.drawImage(s, 0, 0, size, size, 0, 0, 120, 120); } else g.drawImage(s, ...SPOTS[part.k], 40, 40, 0, 0, 120, 120);
-  }
-
-  renewList();
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', texturesPage); else texturesPage();
 
   function texturesPage() {
-  renewList();
+  /* here the list is looked at once an hour, so that a new pack is there soon */
+  renewList(Date.now() - get('asked', 0) > 36e5);
   const PACKS = LIST.packs.filter((p) => p.id[0] !== '_').map((p) => [p.id, p.name]), THEIR_PACKS = LIST.packs.filter((p) => p.id[0] === '_').map((p) => [p.id, p.name]);
   /* the boxes of the game's page, and the picture that belongs into each */
   const BOXES = { tiles: 'tiles', speedpad: 'speedpad', speedpadRed: 'speedpadred', speedpadBlue: 'speedpadblue', portal: 'portal', portalRed: 'portalred', portalBlue: 'portalblue', splats: 'splats', gravityWell: 'gravitywell' };
@@ -265,8 +259,12 @@ function surpriseMix(packs, pool) {
   const ofPack = (folder) => Object.values(BOXES).map((file) => `${BASE}packs/${folder}/${file}.png`);
   /* which hosted pack, or which of your own, do these nine addresses show? */
   const packOf = (values) => PACKS.find(([folder]) => ofPack(folder).join() === values.join());
+  /* the addresses of a mix do not say which packs its other tiles are from, so the script remembers the mixes it has met here */
+  const mixOf = new Map(), meet = (ids) => { const at = mixAddresses(BASE, ids); if (ids.some((id) => id !== ids[0])) mixOf.set(at.join(), ids); return at; }, whole9_ = (ids) => ids.slice(0, IN_TILES).every((id) => id === ids[0]);
+  if (getOn()) meet(getOn());
   /* the packs behind nine addresses, if all of them are packs of the gallery */
   function idsOf(values) {
+    if (mixOf.has(values.join())) return mixOf.get(values.join());
     const id = (v) => (v.startsWith(`${BASE}packs/`) ? v.slice(BASE.length + 6).split('/')[0] : v.startsWith(THEIRS) ? `_${v.slice(THEIRS.length).split('/')[0]}` : ''), [tiles, mix] = values[0].split('#mix=');
     const ids = [...(mix ? readMix(mix, IN_TILES) ?? [] : Array(IN_TILES).fill(id(tiles))), id(values[1]), id(values[4]), id(values[7])];
     return ids.length === PARTS.length && ids.every((i) => byId.has(i)) ? ids : null;
@@ -316,7 +314,7 @@ function surpriseMix(packs, pool) {
   try { saved = JSON.parse(localStorage.getItem(SHELF)) ?? {}; } catch { saved = {}; }
   const mine = [...(Array.isArray(saved.packs) ? saved.packs : []).map(cleanPack).filter(Boolean).slice(0, 200).map(numbered),
     ...MY_PACKS.map((line) => cleanPack({ name: line[0], at: line.slice(1) })).filter(Boolean).map((pack) => ({ ...numbered(pack), written: true }))];
-  const choice = { all: saved.all === true, surprise: saved.surprise === true };
+  const choice = { surprise: saved.surprise === true };
   function store() {
     try { localStorage.setItem(SHELF, JSON.stringify({ packs: mine.filter((p) => !p.written).map(({ name, at }) => ({ name, at })), ...choice })); return true; } catch { return false; }
   }
@@ -326,7 +324,7 @@ function surpriseMix(packs, pool) {
 
   /* ---------- the message at the foot of the window ---------- */
   const host = document.createElement('div'), root = host.attachShadow({ mode: 'open' });
-  add(root, 'style', { textContent: `
+  const style = add(root, 'style', { textContent: `
     :host { all: initial; }
     .say { position: fixed; z-index: 2147483001; left: 50%; bottom: 20px; transform: translateX(-50%); box-sizing: border-box; width: max-content; max-width: calc(100vw - 24px); display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; padding: 15px 18px; border-radius: 9px; background: #14161b; color: #fff; border: 2px solid #fff; box-shadow: 0 8px 36px rgba(0,0,0,.5); font: 600 20px/1.3 system-ui, sans-serif; }
     .say[hidden], button[hidden] { display: none; }
@@ -351,16 +349,16 @@ function surpriseMix(packs, pool) {
   function tell(words, { button = '', press = null, back = null, undone = null } = {}) {
     text.textContent = words; say.hidden = false;
     main.hidden = !button; main.textContent = button; main.onclick = press;
-    undo.hidden = !back && !undone; undo.onclick = undone ?? (back && (() => apply(back, '', null)));
+    undo.hidden = !back && !undone; undo.onclick = undone ?? (back && (() => apply(back, '', null))); if (undoBar) { undoBar.hidden = true; undoBar.onclick = undo.onclick; } if (undoBar) say.scrollIntoView({ block: 'nearest' });
   }
-  close.onclick = () => { say.hidden = true; };
+  close.onclick = () => { say.hidden = true; if (undoBar) undoBar.hidden = undo.hidden; };
 
   /* ---------- the note for Undo, in this tab only ---------- */
   const writeNote = (note) => { try { sessionStorage.setItem(NOTE, JSON.stringify(note)); } catch { /* then Undo ends when the page loads again */ } };
   function readNote() { try { const note = JSON.parse(sessionStorage.getItem(NOTE)); sessionStorage.removeItem(NOTE); return Array.isArray(note?.before) && note.before.length === 9 && note.before.every((v) => typeof v === 'string') ? note : null; } catch { return null; } }
 
   /* ---------- putting a pack on ---------- */
-  const cards = new Map(), ownCards = new Map(); let busy = false, waiting = null, unmark = () => {};
+  const cards = new Map(); let busy = false, waiting = null, unmark = () => {};
   /* the card of the game's own pack with these nine addresses. When you never chose a pack the boxes are empty: that is its Classic pack */
   function gameCard(values) {
     try {
@@ -376,11 +374,10 @@ function surpriseMix(packs, pool) {
     card.classList.remove('active-pack'); watch.observe(card, { attributes: true, attributeFilter: ['class'] }); card.click();
   });
   function light(values) {
-    const pack = packOf(values);
-    const own = mineOf(values);
-    if (pack || own) document.querySelectorAll('.texture-choice.active-pack').forEach((c) => c.classList.remove('active-pack'));
-    for (const [all, now] of [[cards, own ? '' : pack?.[0]], [ownCards, own?.id]]) all.forEach((card, key) => { card.classList.toggle('active-pack', key === now); card.setAttribute('aria-pressed', String(key === now)); });
-    current.textContent = nameOf(values) || 'One of the game\'s own packs';
+    const own = mineOf(values), ids = idsOf(values), key = own?.id ?? (ids ? mixText(ids) : ''), named = nameOf(values);
+    if (key) document.querySelectorAll('.texture-choice.active-pack').forEach((c) => c.classList.remove('active-pack'));
+    cards.forEach((card, k) => card.firstChild.setAttribute('aria-pressed', String(k === key)));
+    current.textContent = named || gameCard(values)?.dataset.name || (values.some(Boolean) ? 'Textures of your own' : 'The game\'s own look');
   }
   /* fills the boxes, presses the page's own Import Textures button and waits for what the page says */
   async function apply(values, name, before) {
@@ -393,8 +390,8 @@ function surpriseMix(packs, pool) {
     busy = false;
     if (waiting) { const next = waiting; waiting = null; return apply(next[0], next[1], next[2] ?? back); }
     if (done === 'saved') {
-      setOn(idsOf(values)); light(values);
-      tell(name ? `${name} is on. Start a game to see it.` : 'Your earlier textures are back.', { back });
+      if (name && !saved_().name) put('before', back); setOn(idsOf(values), nameOf(values) || name); light(values);
+      tell(name ? `${name} is on. Start a game to see it.${mixOf.has(values.join()) && !whole9_(mixOf.get(values.join())) ? ` The game takes one picture for the tiles, so you see those of ${titleOf([idsOf(values)?.[0] ?? ''])}.` : ''}` : 'Your earlier textures are back.', { back });
     } else if (mineOf(values) && /^Error with/.test(done)) {
       /* one of your own pictures is broken: nothing was saved, so the boxes get back what is on */
       const pack = mineOf(values); if (back) fill(back);
@@ -437,55 +434,6 @@ function surpriseMix(packs, pool) {
     return off;
   }
 
-  /* A large picture beside the card you point at. It never lies over the card itself, and the pointer goes through it, so moving to the next
-     card works everywhere. The pictures of cards on the screen are loaded early, so it changes without a flicker. */
-  function largePreview(parent, cardsOf, pictureOf, nameOf) {
-    const panel = document.createElement('div'), words = document.createElement('b'), picture = document.createElement('img'), ready = new Map();
-    let now = null;
-    panel.style.cssText = 'position:fixed;z-index:2147483000;pointer-events:none;display:none;background:#14161b;color:#fff;border:3px solid #fff;border-radius:8px;box-shadow:0 10px 40px rgba(0,0,0,.55);overflow:hidden;box-sizing:border-box;font:600 16px/1.2 system-ui,sans-serif';
-    words.style.cssText = 'display:block;padding:9px 13px 10px;font-weight:600';
-    picture.style.cssText = 'display:block;width:100%;aspect-ratio:640/400;background:#14161b';
-    picture.alt = ''; picture.referrerPolicy = 'no-referrer'; panel.setAttribute('aria-hidden', 'true'); panel.append(picture, words); parent.append(panel);
-    const get = (card) => {
-      const src = card && pictureOf(card); if (!src) return Promise.resolve();
-      if (!ready.has(src)) { const early = new Image(); early.referrerPolicy = 'no-referrer'; early.src = src; ready.set(src, early.decode().then(() => src, () => { ready.delete(src); })); }
-      return ready.get(src);
-    };
-    function place() {
-      if (!now) return;
-      const card = now.getBoundingClientRect(), wide = document.documentElement.clientWidth, high = innerHeight, gap = 12, foot = 44;
-      const right = wide - card.right - 2 * gap, left = card.left - 2 * gap, under = high - card.bottom - 2 * gap, over = card.top - 2 * gap;
-      let w, x, y;
-      if (Math.max(left, right) >= 300) {
-        w = Math.min(640, Math.max(left, right), (high - 2 * gap - foot) * 1.6);
-        x = right >= Math.min(640, left) ? card.right + gap : card.left - gap - w;
-        y = Math.min(high - gap - w / 1.6 - foot, Math.max(gap, card.top + card.height / 2 - (w / 1.6 + foot) / 2));
-      } else {
-        w = Math.min(640, wide - 2 * gap, (Math.max(under, over) - foot) * 1.6);
-        x = Math.min(wide - gap - w, Math.max(gap, card.left + card.width / 2 - w / 2));
-        y = under >= over ? card.bottom + gap : card.top - gap - w / 1.6 - foot;
-      }
-      panel.style.display = w > 150 && card.bottom > 0 && card.top < high ? 'block' : 'none';
-      panel.style.left = `${x}px`; panel.style.top = `${y}px`; panel.style.width = `${w}px`;
-    }
-    function show(card, more = '') {
-      if (now === card) return;
-      now = card; const cards = cardsOf(), at = cards.indexOf(card);
-      get(card).then((src) => { if (now !== card || !src) return; picture.src = src; words.textContent = nameOf(card) + more; place(); });
-      for (const step of [1, -1, 3, -3, 2, -2]) get(cards[at + step]);
-    }
-    function hide() { now = null; panel.style.display = 'none'; }
-    addEventListener('scroll', place, { passive: true }); addEventListener('resize', place);
-    const seen = new IntersectionObserver((all) => all.forEach((one) => { if (one.isIntersecting) { get(one.target); seen.unobserve(one.target); } }), { rootMargin: '200px' });
-    for (const card of cardsOf()) seen.observe(card);
-    return { show, hide, shown: () => now, watch: (card) => {
-      card.addEventListener('pointerenter', (e) => { if (e.pointerType !== 'touch') show(card); });
-      card.addEventListener('pointerleave', (e) => { if (e.pointerType !== 'touch' && now === card) hide(); });
-      card.addEventListener('focusin', () => { if (card.matches(':focus-visible, :has(:focus-visible)')) show(card); });
-      card.addEventListener('focusout', () => { if (now === card) hide(); });
-    } };
-  }
-
   /* The small map, piece by piece, for drawing your own packs: number of the picture, then x, y and size in it, then the place on the map
      (640 x 400), in base 36. */
 
@@ -511,139 +459,105 @@ function surpriseMix(packs, pool) {
     return drawings.get(key);
   }
 
-  /* ---------- hosted packs among the page's own ---------- */
-  let large, finger = false; const current = document.createElement('b');
-  const allCards = () => [...ownCards.values(), ...cards.values()];
+  /* ---------- the shelf: every pack in one place, above the two tabs of the page ---------- */
+  const box = document.createElement('div'), shade = box.attachShadow({ mode: 'open' }), current = document.createElement('b'), grid = document.createElement('div'), groups = document.createElement('div'), none = document.createElement('p');
+  /* the packs the page has among its own: they are not shown twice, only as a favorite or when you search */
+  const letters_ = (t) => String(t).toLowerCase().replace(/[^a-z0-9+]/g, '');
+  const offered = (() => { try { return new Set(JSON.parse(document.getElementById('texture-pack-data').textContent).map((p) => letters_(p.name))); } catch { return new Set(); } })();
+  let group = 'all', all_ = [], find = null, undoBar = null;
+  /* pictures load only when a card comes into view */
+  const near = new IntersectionObserver((list) => { for (const e of list) if (e.isIntersecting) { near.unobserve(e.target); e.target.draw(); } }, { rootMargin: '200px' });
   function shelf() {
-    const list = document.getElementById('texture-list');
-    if (!list) return;
-    const ours = document.createElement('div'), head = add(ours, 'div', { className: 'col-xs-12' });
-    ours.id = 'flag-texture-packs';
-    if (PACKS.length) {
-      add(head, 'h3', { textContent: 'Flag texture packs' });
-      add(head, 'p', { textContent: 'Press a pack to use it at once. Point at a pack to see it large.' });
-    }
-    for (const [folder, name] of PACKS) {
-      const card = add(add(ours, 'div', { className: 'col-xs-6 col-md-4' }), 'div', { className: 'texture-choice', tabIndex: 0 });
-      card.setAttribute('role', 'button'); card.setAttribute('aria-pressed', 'false'); card.setAttribute('aria-label', `Use ${name}`);
-      add(card, 'div', { className: 'name', textContent: name }); add(card, 'div', { className: 'author', textContent: 'Press to use it' }); add(card, 'hr', {});
-      add(card, 'img', { className: 'texture-image img-responsive', referrerPolicy: 'no-referrer', loading: 'lazy', alt: '', width: 640, height: 400, src: `${BASE}previews/${folder}.webp` });
-      cards.set(folder, card);
-    }
-    const end = add(ours, 'div', { className: 'col-xs-12' }); add(end, 'h3', { textContent: 'The game\'s own packs' });
-    ours.style.cssText = 'display:flex;flex-wrap:wrap;clear:both;width:100%'; list.before(ours);
-    large = largePreview(root, allCards, (card) => card.querySelector('img').getAttribute('src'), (card) => card.querySelector('.name').textContent);
-    for (const [folder, card] of cards) live(card, () => apply(ofPack(folder), card.querySelector('.name').textContent, null));
-    ours.before(myShelf());
-    document.addEventListener('pointerdown', (e) => { if (e.pointerType === 'touch' && large.shown() && !e.composedPath().includes(large.shown())) large.hide(); });
-  }
-
-  /* a card that shows its pack large and puts it on */
-  function live(card, use) {
-    large.watch(card);
-    card.addEventListener('pointerdown', (e) => { finger = e.pointerType === 'touch'; });
-    card.addEventListener('click', (e) => {
-      if (e.target.closest('.flag-tools')) return;
-      /* a finger cannot point: the first tap shows the pack large, the second puts it on */
-      if (finger && large.shown() !== card) { large.show(card, ': tap once more to use it'); return; }
-      large.hide(); use();
+    const before = document.querySelector('ul.tab-list') ?? document.getElementById('texture-list') ?? document.getElementById('tiles')?.closest('.row') ?? document.body.firstChild; if (!before) return;
+    box.id = 'flag-texture-packs'; box.style.cssText = 'display:block;clear:both;width:100%;margin:0 0 24px'; before.before(box);
+    add(shade, 'style', { textContent: style.textContent }); add(shade, 'style', { textContent: `
+      .shelf { box-sizing: border-box; width: 100%; padding: 14px 16px 16px; border: 1px solid #5a5a5a; border-radius: 9px; background: #14161b; color: #fff; font: 16px/1.4 system-ui, sans-serif; } .shelf * { box-sizing: border-box; } [hidden] { display: none !important; }
+      .top { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin-bottom: 10px; } .top h2 { margin: 0; font-size: 22px; } .now { flex: 1 1 200px; min-width: 0; overflow-wrap: anywhere; }
+      button { font-size: 15px; min-height: 40px; padding: 7px 12px; background: #2c313b; color: #fff; border: 1px solid #596070; } button:hover { background: #3a4150; }
+      .shelf input[type=search] { width: min(260px, 100%); margin: 0; min-height: 40px; }
+      .groups { display: flex; gap: 7px; overflow-x: auto; padding: 3px 3px 9px; } .groups button { flex: none; } .groups [aria-pressed=true] { background: #fff; color: #14161b; }
+      .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(210px, calc(50% - 6px)), 1fr)); gap: 12px; max-height: min(480px, 54vh); overflow-y: auto; padding: 3px; align-items: start; }
+      .card { position: relative; min-width: 0; content-visibility: auto; contain-intrinsic-size: auto 190px; } .pick { display: block; width: 100%; padding: 5px; text-align: left; background: #1e2129; } .pick[aria-pressed=true] { border-color: #ffd23f; box-shadow: 0 0 0 2px #ffd23f; }
+      .pick img, .pick canvas { display: block; width: 100%; height: auto; aspect-ratio: 8 / 5; border-radius: 4px; background: #0b0d12; } .pick span { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; margin: 6px 3px 0; } .pick .by { margin: 1px 3px 2px; color: #b6bcc8; font-weight: 400; font-size: 14px; }
+      .star { position: absolute; top: 9px; right: 9px; width: 40px; padding: 0; font-size: 21px; background: #14161be0; } .star[aria-pressed=true] { color: #ffd23f; }
+      .tools { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 6px; } .tools button { flex: 1 1 auto; padding: 5px 8px; font-size: 14px; }
+      .foot { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 12px; } .foot a { color: #ffd23f; } .foot label { display: flex; align-items: center; gap: 8px; margin: 0; font-weight: 400; min-height: 40px; cursor: pointer; } .foot input { width: 20px; height: 20px; margin: 0; } .foot .small { flex: 1 0 100%; margin: 0; font-size: 14px; }
+      .say { scroll-margin: 12px; position: static; transform: none; width: 100%; max-width: 100%; margin: 0 0 10px; padding: 10px 12px; font-size: 17px; box-shadow: none; background: #232733; border-color: #ffd23f; } .say .main { background: #ffd23f; color: #14161b; font-size: 16px; padding: 8px 14px; }` });
+    const in_ = add(shade, 'section', { className: 'shelf' }); in_.setAttribute('aria-label', 'Flag texture packs'); const top = add(in_, 'div', { className: 'top' });
+    add(top, 'h2', { textContent: 'Flag texture packs' }); const now = add(top, 'span', { className: 'now', textContent: 'On now: ' }); now.append(current);
+    undoBar = add(top, 'button', { type: 'button', textContent: 'Undo', hidden: true });
+    add(top, 'button', { type: 'button', textContent: '\u2190 Previous', onclick: () => swap(-1) }); add(top, 'button', { type: 'button', textContent: 'Next \u2192', onclick: () => swap(1) });
+    find = add(top, 'input', { type: 'search', placeholder: 'Pack or maker', oninput: sift }); find.setAttribute('aria-label', 'Find a pack or its maker');
+    in_.append(say); groups.className = 'groups'; groups.setAttribute('role', 'group'); groups.setAttribute('aria-label', 'Group'); grid.className = 'grid'; in_.append(groups, grid, none);
+    const foot = add(in_, 'div', { className: 'foot' }), does = (textContent, onclick) => add(foot, 'button', { type: 'button', textContent, onclick });
+    does('Save the textures I use now', () => form(null, valuesNow(), true)); does('Paste addresses', () => form(null)); does('Import', () => fromLink());
+    exportAll = does('Export my packs', () => { const a = document.createElement('a'), u = URL.createObjectURL(asFile(mine)); a.href = u; a.download = 'my-texture-packs.txt'; a.click(); setTimeout(() => URL.revokeObjectURL(u), 30000); });
+    copyAll = does('Copy my packs for a friend', () => copy(shareLine(mine), `${mine.length === 1 ? 'Your pack is' : `Your ${mine.length} packs are`} copied as one line. A friend with this script pastes it under "Import".`));
+    add(foot, 'a', { href: `${BASE}#my`, target: '_blank', rel: 'noopener', textContent: 'Upload pictures or make a mix in the gallery' });
+    const label = add(foot, 'label', {}), tick = add(label, 'input', { type: 'checkbox', checked: choice.surprise }); label.append('Put on a different pack every time I open this page'); tick.addEventListener('change', () => { choice.surprise = tick.checked; store(); });
+    add(foot, 'p', { className: 'small', textContent: 'Press a pack to put it on. It shows from your next game: a game you are in keeps its look. The left and right arrow keys go through the packs you see here.' });
+    build(); if (typeof GM_addValueChangeListener === 'function') GM_addValueChangeListener('liked', () => build());
+    addEventListener('keydown', (e) => {
+      const at = e.composedPath()[0], writing = /^(TEXTAREA|SELECT)$/.test(at.tagName) || (at.tagName === 'INPUT' && at.type !== 'checkbox') || at.isContentEditable;
+      if (!/^Arrow(Left|Right)$/.test(e.key) || e.ctrlKey || e.metaKey || e.altKey || e.shiftKey || root.querySelector('dialog[open]') || writing) return;
+      e.preventDefault(); swap(e.key === 'ArrowLeft' ? -1 : 1);
     });
-    card.addEventListener('keydown', (e) => { if (e.target === card && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); finger = false; card.click(); } });
+  }
+  let exportAll = null, copyAll = null;
+  /* one card for each pack: { key, name, by, in, values, liked, draw }. My packs first, then saved mixes, then the gallery */
+  function build() {
+    if (!box.isConnected) return; const liked = getLiked(), mixes = liked.mixes.map((text, i) => [text, readMix(text), `Mix ${liked.mixes.length - i}`]).filter(([, ids]) => ids?.every((id) => byId.has(id)));
+    const list = [...mine.map((p) => ({ key: p.id, name: p.name, by: 'My packs', in: ['my'], values: whole9(p.at), own: p })), ...mixes.map(([key, ids, name]) => ({ key, name, by: 'Saved mix', in: ['my'], values: meet(ids), ids, star: true })),
+      ...LIST.packs.map((p) => ({ key: p.id, name: p.name, by: p.maker || 'Flag texture packs', in: p.in, values: mixAddresses(BASE, PARTS.map(() => p.id)), pack: p, star: true, twice: p.id[0] === '_' && offered.has(letters_(p.name)) }))];
+    const top = grid.scrollTop; near.disconnect(); cards.clear(); all_ = list;
+    grid.replaceChildren(...list.map((p) => {
+      const c = document.createElement('div'), pick = add(c, 'button', { type: 'button', className: 'pick', title: `${p.name}, ${p.by}`, onclick: () => apply(p.values, p.name, null) }); c.className = 'card'; pick.setAttribute('aria-label', `Use ${p.name}`);
+      const pic = p.pack?.row >= 0 || p.own ? add(pick, 'img', { alt: '', width: 640, height: 400, referrerPolicy: 'no-referrer' }) : add(pick, 'canvas', { width: 640, height: 400 }); add(pick, 'span', { textContent: p.name }); const by = add(pick, 'span', { className: 'by', textContent: p.by });
+      c.draw = () => {
+        if (p.own) drawing(p.own.at).then(({ src, wrong }) => { if (src) pic.src = src; if (wrong.length) by.textContent = wrong.length > 4 ? 'Most of its pictures do not load' : `Does not load: ${wrong.join(', ')}`; });
+        else if (p.pack?.row >= 0) pic.src = `${BASE}previews/${p.key}.webp`; else sceneOf(pic, p.ids ?? PARTS.map(() => p.key)).catch(() => { by.textContent = 'Its pictures do not load'; });
+      };
+      if (p.star) { const s = add(c, 'button', { type: 'button', className: 'star', onclick: () => like_(p.key) }), on = p.ids || liked.packs.includes(p.key); s.textContent = on ? '\u2605' : '\u2606'; s.setAttribute('aria-pressed', String(!!on)); s.setAttribute('aria-label', `Favorite: ${p.name}`); p.liked = !!on; }
+      if (p.own && !p.own.written) { const tools = add(c, 'div', { className: 'tools' }), tool = (textContent, words, onclick) => { const b = add(tools, 'button', { type: 'button', textContent, onclick }); b.setAttribute('aria-label', `${words} ${p.name}`); b.title = words; }; tool('\u2190', 'Move earlier', () => move(p.own, -1)); tool('\u2192', 'Move later', () => move(p.own, 1)); tool('Change', 'Change', () => form(p.own)); tool('Remove', 'Remove', () => remove(p.own)); p.tools = tools; }
+      p.card = c; cards.set(p.key, c); near.observe(c); return c;
+    }));
+    exportAll.hidden = copyAll.hidden = !mine.length; sift(); light(valuesNow()); grid.scrollTop = top;
+  }
+  function like_(key) { const l = getLiked(), kind = key.includes('.') ? 'mixes' : 'packs'; l[kind] = l[kind].includes(key) ? l[kind].filter((x) => x !== key) : [key, ...l[kind]]; put('liked', { packs: l.packs, mixes: l.mixes }); build(); cards.get(key)?.querySelector('.star')?.focus({ preventScroll: true }); }
+  const inGroup = (p, g, searched) => (g === 'liked' ? p.liked : (g === 'all' || p.in.includes(g)) && (!p.twice || searched));
+  function sift() {
+    const words_ = find.value.trim().toLowerCase().split(/\s+/).filter(Boolean), fits = (p) => { const t = `${p.name} ${p.by}`.toLowerCase(); return words_.every((w) => t.includes(w)); }, found = all_.filter(fits);
+    let n = 0; for (const p of all_) { const yes = found.includes(p) && inGroup(p, group, !!words_.length); p.card.hidden = !yes; n += yes; if (p.tools) p.tools.hidden = group !== 'my'; }
+    const list = [['liked', 'Favorites'], ['all', 'All packs'], ['my', 'My packs'], ...LIST.categories], focus = shade.activeElement?.dataset.group;
+    groups.replaceChildren(...list.map(([id, name]) => { const many = found.filter((p) => inGroup(p, id, !!words_.length)).length, b = Object.assign(document.createElement('button'), { type: 'button', textContent: `${name} (${many})`, onclick: () => { group = id; grid.scrollTop = 0; sift(); } }); b.dataset.group = id; b.setAttribute('aria-pressed', String(id === group)); return b; }));
+    if (focus) groups.querySelector(`[data-group="${focus}"]`)?.focus({ preventScroll: true });
+    none.hidden = n > 0; none.textContent = words_.length ? 'No pack fits. Try another word or group.' : group === 'liked' ? 'No favorites yet. Press the star on a pack.' : 'No packs of your own yet. Press "Paste addresses" or "Import".';
   }
 
   /* ---------- "My packs" ---------- */
-  const my = document.createElement('div'), slots = document.createElement('div');
-  const seen = new IntersectionObserver((all) => all.forEach(({ isIntersecting, target }) => { if (isIntersecting) { seen.unobserve(target); draw(target); } }), { rootMargin: '300px' });
-  function draw(card) {
-    const pack = mine.find((p) => p.id === card.dataset.own); if (!pack) return;
-    drawing(pack.at).then(({ src, wrong }) => {
-      if (src) card.querySelector('img').src = src;
-      const line = card.querySelector('.author'); line.textContent = wrong.length > 4 ? 'Most of its pictures do not load' : wrong.length ? `Does not load: ${wrong.join(', ')}` : 'Press to use it'; line.classList.toggle('flag-wrong', !!wrong.length);
-    });
-  }
-  function myShelf() {
-    my.id = 'flag-my-packs'; my.style.cssText = 'display:flex;flex-wrap:wrap;clear:both;width:100%'; slots.style.display = 'contents';
-    add(my, 'style', { textContent: `
-      #flag-my-packs .flag-bar { position: sticky; top: 0; z-index: 20; display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; margin: 0 0 20px; padding: 9px 12px; background: #1d1d1d; border: 1px solid #5a5a5a; border-radius: 4px; font-size: 16px; }
-      #flag-my-packs button { font: 600 15px/1.2 system-ui, sans-serif; color: #fff; background: #4a4a4a; border: 1px solid #777; border-radius: 4px; padding: 7px 10px; min-height: 36px; cursor: pointer; }
-      #flag-my-packs button:hover { background: #5c5c5c; }
-      #flag-my-packs .flag-step { background: #ffd23f; color: #14161b; border-color: #ffd23f; min-width: 96px; font-size: 17px; }
-      #flag-my-packs label { display: flex; align-items: center; gap: 7px; margin: 0; font-weight: 400; cursor: pointer; }
-      #flag-my-packs input[type=checkbox] { width: 19px; height: 19px; margin: 0; }
-      #flag-my-packs .flag-small { flex: 1 0 100%; font-size: 14px; color: #cfcfcf; }
-      #flag-my-packs .flag-tools { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 9px; }
-      #flag-my-packs .flag-tools button { padding: 5px 8px; font-size: 14px; }
-      #flag-my-packs .name { overflow-wrap: anywhere; }
-      #flag-my-packs .flag-wrong { color: #ffb14a; }
-      #flag-my-packs .texture-choice img { background: #0b0d12; aspect-ratio: 640 / 400; }
-      #flag-my-packs .flag-add { display: flex; flex-direction: column; gap: 10px; border-style: dashed; border-color: #9a9a9a; cursor: default; }
-      #flag-my-packs .flag-add button { width: 100%; font-size: 17px; min-height: 50px; text-align: left; padding: 9px 14px; }
-      #flag-my-packs .flag-held { opacity: .35; }` });
-    const head = add(my, 'div', { className: 'col-xs-12' });
-    add(head, 'h3', { textContent: 'My packs' });
-    const bar = add(head, 'div', { className: 'flag-bar' });
-    add(bar, 'button', { type: 'button', className: 'flag-step', textContent: '\u2190 Previous', onclick: () => swap(-1) });
-    add(bar, 'button', { type: 'button', className: 'flag-step', textContent: 'Next \u2192', onclick: () => swap(1) });
-    const now = add(bar, 'span', { textContent: 'On now: ' }); now.append(current);
-    const tick = (words, key) => { const label = add(bar, 'label', {}), box = add(label, 'input', { type: 'checkbox', checked: choice[key] }); label.append(words); box.addEventListener('change', () => { choice[key] = box.checked; store(); }); };
-    tick('Go through all packs, not only mine', 'all'); tick('Put on a different pack every time I open this page', 'surprise');
-    add(bar, 'span', { className: 'flag-small', textContent: 'The left and right arrow keys do the same. A pack shows from your next game: a game you are in keeps its look.' });
-    my.append(slots); fillShelf();
-    const writing = (at) => /^(TEXTAREA|SELECT)$/.test(at.tagName) || (at.tagName === 'INPUT' && at.type !== 'checkbox') || at.isContentEditable;
-    addEventListener('keydown', (e) => {
-      if (!/^Arrow(Left|Right)$/.test(e.key) || e.ctrlKey || e.metaKey || e.altKey || e.shiftKey || root.querySelector('dialog[open]') || writing(e.composedPath()[0])) return;
-      e.preventDefault(); swap(e.key === 'ArrowLeft' ? -1 : 1);
-    });
-    return my;
-  }
-  function fillShelf() {
-    slots.replaceChildren(); ownCards.clear();
-    for (const pack of mine) {
-      const slot = add(slots, 'div', { className: 'col-xs-6 col-md-4' }), card = add(slot, 'div', { className: 'texture-choice', tabIndex: 0, draggable: !pack.written });
-      card.dataset.own = pack.id; card.setAttribute('role', 'button'); card.setAttribute('aria-label', `Use ${pack.name}`);
-      add(card, 'div', { className: 'name', textContent: pack.name }); add(card, 'div', { className: 'author', textContent: 'Press to use it' }); add(card, 'hr', {});
-      add(card, 'img', { className: 'texture-image img-responsive', alt: '', width: 640, height: 400, draggable: false });
-      const tools = add(card, 'div', { className: 'flag-tools' }), tool = (textContent, label, onclick) => { const b = add(tools, 'button', { type: 'button', textContent, onclick }); b.setAttribute('aria-label', `${label} ${pack.name}`); b.title = label; b.dataset.tool = label; };
-      if (pack.written) add(tools, 'small', { textContent: 'This pack is written in the script.' });
-      else { tool('\u2190', 'Move earlier', () => move(pack, -1)); tool('\u2192', 'Move later', () => move(pack, 1)); tool('Change', 'Change', () => form(pack)); tool('Remove', 'Remove', () => remove(pack)); }
-      ownCards.set(pack.id, card); live(card, () => apply(whole9(pack.at), pack.name, null)); seen.observe(card);
-      card.addEventListener('dragstart', (e) => { large.hide(); held = card; card.classList.add('flag-held'); e.dataTransfer.effectAllowed = 'move'; e.dataTransfer.setData('text/plain', pack.name); });
-      card.addEventListener('dragend', () => { card.classList.remove('flag-held'); held = null; const order = [...slots.querySelectorAll('[data-own]')].map((c) => c.dataset.own); mine.sort((a, b) => order.indexOf(a.id) - order.indexOf(b.id)); store(); });
-      slot.addEventListener('dragover', (e) => { if (!held || held === card || pack.written) return; e.preventDefault(); const from = held.parentNode; /* the held card takes the place of the card it is over */ if (from.compareDocumentPosition(slot) & 4) slot.after(from); else slot.before(from); });
-      slot.addEventListener('drop', (e) => { if (held) e.preventDefault(); });
-    }
-    const box = add(add(slots, 'div', { className: 'col-xs-12 col-sm-6 col-md-4' }), 'div', { className: 'texture-choice flag-add' });
-    add(box, 'div', { className: 'name', textContent: 'Add a pack' });
-    add(box, 'button', { type: 'button', textContent: 'Save the textures I use now', onclick: () => form(null, valuesNow(), true) });
-    add(box, 'button', { type: 'button', textContent: 'Paste addresses', onclick: () => form(null) });
-    add(box, 'button', { type: 'button', textContent: 'From a friend', onclick: () => fromLink() });
-    if (mine.length) add(box, 'button', { type: 'button', textContent: 'Copy my packs for a friend', onclick: () => copy(shareLine(mine), `${mine.length === 1 ? 'Your pack is' : `Your ${mine.length} packs are`} copied as one line. A friend with this script pastes it under "From a friend".`) });
-    if (mine.length) add(box, 'button', { type: 'button', textContent: 'Save my packs as a file', onclick: () => { const a = document.createElement('a'), u = URL.createObjectURL(asFile(mine)); a.href = u; a.download = 'my-texture-packs.txt'; a.click(); setTimeout(() => URL.revokeObjectURL(u), 30000); } });
-    light(valuesNow());
-  }
-  let held = null;
-  function keep(words, more) { const ok = store(); fillShelf(); tell(ok ? words : 'This browser did not let the script keep the change. It lasts until you leave the page.', more); }
+  function keep(words, more) { const ok = store(); build(); tell(ok ? words : 'This browser did not let the script keep the change. It lasts until you leave the page.', more); }
   function move(pack, by) {
     const at = mine.indexOf(pack), to = at + by; if (to < 0 || to >= mine.length || mine[to].written) return;
-    mine.splice(at, 1); mine.splice(to, 0, pack); store(); fillShelf();
-    ownCards.get(pack.id).querySelector(`[data-tool="${by < 0 ? 'Move earlier' : 'Move later'}"]`)?.focus({ preventScroll: true });
+    mine.splice(at, 1); mine.splice(to, 0, pack); store(); build(); cards.get(pack.id).querySelector(`[title="${by < 0 ? 'Move earlier' : 'Move later'}"]`)?.focus({ preventScroll: true });
   }
   function remove(pack) { const at = mine.indexOf(pack); mine.splice(at, 1); keep(`${pack.name} is removed from My packs.`, { undone: () => { mine.splice(at, 0, pack); keep(`${pack.name} is back.`); } }); }
   function takeIn(packs) {
     const before = [...mine], end = mine.findIndex((p) => p.written), news = packs.map(numbered); mine.splice(end < 0 ? mine.length : end, 0, ...news);
     keep(news.length === 1 ? `${news[0].name} is in My packs.` : `${news.length} packs are in My packs.`, { button: news.length === 1 ? `Use ${news[0].name} now` : '', press: () => apply(whole9(news[0].at), news[0].name, null), undone: () => { mine.splice(0, mine.length, ...before); keep('They are taken out again.'); } });
-    ownCards.get(news[0].id)?.scrollIntoView({ block: 'center', behavior: calm.matches ? 'auto' : 'smooth' });
+    showCard(news[0].id);
   }
+  /* scrolls inside the shelf only */
+  function showCard(key) { const c = cards.get(key); if (c && !c.hidden) grid.scrollTop = Math.max(0, c.offsetTop - grid.offsetTop - 40); }
 
-  /* ---------- Previous and Next ---------- */
+  /* ---------- Previous and Next: through the packs you see ---------- */
   let last = null;
-  const line = () => [...mine.map((p) => [whole9(p.at), p.name]), ...(choice.all ? PACKS.map(([folder, name]) => [ofPack(folder), name]) : [])];
+  const line = () => all_.filter((p) => !p.card.hidden).map((p) => [p.values, p.name, p.key]);
   function swap(by) {
-    const all = line(); if (!all.length) return tell('My packs is empty. Add a pack first, or tick "Go through all packs".');
+    const all = line(); if (!all.length) return tell('There is no pack to go through in this group.');
     /* from the pack asked for last, so that quick presses count */
     const now = (busy && last ? last : valuesNow()).join(), at = all.findIndex(([values]) => values.join() === now), next = all[at < 0 ? (by > 0 ? 0 : all.length - 1) : (at + by + all.length) % all.length];
     last = next[0]; if (next[0].join() === now) return tell(`${next[1]} is the only pack to go through.`);
-    apply(next[0], next[1], null);
+    showCard(next[2]); apply(next[0], next[1], null);
   }
   function surprise() {
     const now = valuesNow().join(), others = line().filter(([values]) => values.join() !== now); if (!others.length) return false;
@@ -693,14 +607,14 @@ function surpriseMix(packs, pool) {
       box.close();
       if (pack) { const was = { name: pack.name, at: pack.at }; Object.assign(pack, made); keep(`${pack.name} is changed.`, { undone: () => { Object.assign(pack, was); keep(`${pack.name} is as it was.`); } }); } else takeIn([made]);
     }, 'main');
-    if (pack) button(foot, 'Copy this pack for a friend', () => copy(shareLine([pack]), `${pack.name} is copied as one line. A friend with this script pastes it under "From a friend".`));
+    if (pack) button(foot, 'Copy this pack for a friend', () => copy(shareLine([pack]), `${pack.name} is copied as one line. A friend with this script pastes it under "Import".`));
     button(foot, 'Close', () => box.close());
     box.showModal(); (nameOnly || pack ? name : box.querySelector('textarea')).focus();
   }
 
   /* ---------- sharing: one line of text ---------- */
   function fromLink(given = '') {
-    const { box, said, row, button } = sheet('Add packs from a friend'), l = add(box, 'label', { textContent: 'Paste the line a friend sent you. A saved file works too.' });
+    const { box, said, row, button } = sheet('Import packs'), l = add(box, 'label', { textContent: 'Paste the line a friend sent you. A saved file works too.' });
     const text = add(l, 'textarea', { rows: 4, spellcheck: false }), list = add(box, 'ul', {}); box.append(said);
     const foot = row(), go = button(foot, 'Add them', () => { box.close(); takeIn(packs); }, 'main'); go.hidden = true;
     const file = add(box, 'input', { type: 'file', accept: '.txt,text/plain', hidden: true });
@@ -726,18 +640,31 @@ function surpriseMix(packs, pool) {
     /* packs brought along in the address are shown first and only added when you say so */
     const brought = /^#take=(flag-packs:[\w-]+)$/.exec(location.hash);
     if (brought) { history.replaceState(history.state, '', location.pathname + location.search); fromLink(brought[1]); return true; }
+    let from = ''; try { from = new URL(document.referrer).origin; } catch { /* no page sent the player */ }
+    /* only the gallery's own button acts at once: a link on any other page has to ask */
+    const mayAct = first && from === HOME;
+    if (location.hash === '#back') {
+      history.replaceState(history.state, '', location.pathname + location.search); const before = get('before', null), good = Array.isArray(before) && before.length === 9 && before.every((v) => typeof v === 'string');
+      const back = () => (good ? apply(before, '', null) : tell('The script has no earlier textures of yours. Choose one of the game\'s own packs on this page.'));
+      if (mayAct || !good) back(); else tell('Do you want your earlier textures back?', { button: 'Put them back', press: back }); return true;
+    }
+    /* a pack of your own from the gallery: a name and nine addresses. It also goes on the shelf here */
+    const brings = /^#own=(flag-packs:[\w-]+)$/.exec(location.hash);
+    if (brings) {
+      history.replaceState(history.state, '', location.pathname + location.search); const [pack] = readPacks(brings[1]); if (!pack) { tell('This pack could not be read. Go back to the gallery and press Put it on again.'); return true; }
+      const wear = () => { const there = mine.find((p) => p.at.join() === pack.at.join()); if (!there) takeIn([pack]); else if (!there.written && there.name !== pack.name) { there.name = pack.name; keep(`${pack.name} is in My packs.`); } apply(whole9(pack.at), pack.name, null); };
+      if (mayAct) wear(); else tell(`A link brought you here with the texture pack ${pack.name}.`, { button: `Use ${pack.name} now`, press: wear }); return true;
+    }
     const asked = /^#(pack|mix)=([\w.-]{1,600})$/.exec(location.hash);
     if (!asked) return false;
     /* out of the address, so that loading the page again does not do it again */
     history.replaceState(history.state, '', location.pathname + location.search);
     const [, kind, value] = asked, ids = kind === 'mix' ? readMix(value) : null, known = [...PACKS, ...THEIR_PACKS].map(([id]) => id);
-    const mixed = ids?.every((id) => known.includes(id)) ? mixAddresses(BASE, ids) : null, name = mixed ? nameOf(mixed) : PACKS.find(([folder]) => folder === value)?.[1];
+    const mixed = ids?.every((id) => known.includes(id)) ? meet(ids) : null, name = mixed ? nameOf(mixed) : PACKS.find(([folder]) => folder === value)?.[1];
     if (!name) { tell('This script does not know that pack. Install its newest version from the gallery.'); return true; }
     const values = mixed ?? ofPack(value);
-    if (packOf(values)) cards.get(packOf(values)[0])?.scrollIntoView({ block: 'center' });
-    /* only the gallery's own button puts a pack on at once: a link on any other page has to ask */
-    let from = ''; try { from = new URL(document.referrer).origin; } catch { /* no page sent the player */ }
-    if (first && from === HOME) apply(values, name, null);
+    showCard(value);
+    if (mayAct) apply(values, name, null);
     else tell(`A link brought you here with ${name === 'Your mix' ? 'a mix of texture packs' : `the texture pack ${name}`}.`, { button: name === 'Your mix' ? 'Use this mix now' : `Use ${name} now`, press: () => apply(values, name, null) });
     return true;
   }
@@ -747,8 +674,7 @@ function surpriseMix(packs, pool) {
     if (!whole) { if (/^#(pack|mix)=/.test(location.hash)) tell('The game has changed its textures page, and this script cannot fill it in any more. Copy the addresses of the pack by hand.'); return; }
     /* a pack chosen by hand among the game's own ends what the script has on */
     document.addEventListener('click', (e) => { if (e.isTrusted && (e.target.closest?.('#texture-list .texture-choice') || e.target.closest?.('#custom-textures-btn'))) setOn(null); }, true);
-    const worn = getOn(); shelf(); light(worn ? mixAddresses(BASE, worn) : valuesNow());
-    const note = readNote(), on = worn ? titleOf(worn) : nameOf(valuesNow());
+    shelf(); light(valuesNow()); const note = readNote(), on = nameOf(valuesNow());
     if (arrive(true)) return;
     if (choice.surprise && !note && surprise()) return;
     if (on) tell(`${on} is on. Start a game to see it.`, { back: note?.before ?? null });

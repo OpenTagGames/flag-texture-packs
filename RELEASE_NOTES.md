@@ -1,5 +1,13 @@
 # Release notes
 
+## 1.4.0
+
+- My packs: upload pictures, a folder or a zip file, see the pack on the field, and keep it in your browser. Missing pictures come from a pack you choose. Mixes and painted colors can be kept too.
+- Export, Export all and Import: zip files with the nine pictures and a small file with the name and maker.
+- "Put it on" saves the pack on the game's own textures page. In 1.3.0 the gallery and the script said that a pack was on although the game did not show it.
+- A shelf on the game's own textures page: every pack with a picture, groups, search, favorites and saved mixes, your own packs, one press and Undo.
+- "Back to mine" puts the textures back that you had before the first pack.
+
 ## 1.3.1
 
 - The script does not run inside a game any more. In 1.3.0 it changed pictures there, and the game answered with a warning about scripts. It works on the game's textures page only, as in the versions before.

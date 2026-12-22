@@ -17,8 +17,16 @@
         <div class="head"><strong id="picker-name"></strong><input id="picker-find" type="search" placeholder="Pack or maker" aria-label="Find a pack or its maker"><select id="picker-kind" aria-label="Category"></select><button id="picker-close">Done</button></div>
         <div class="strip" id="strip"></div>
       </div>
+      <form class="keep" id="keep" hidden>
+        <strong id="keep-title"></strong>
+        <label>Name<input id="keep-name" maxlength="40" autocomplete="off"></label><label>Maker, if you like<input id="keep-maker" maxlength="40" autocomplete="off"></label>
+        <label id="keep-fill" hidden><span id="keep-gone"></span><select id="keep-from"></select></label>
+        <div class="do"><button id="keep-save" class="main">Save</button><button id="keep-stop" type="button">Cancel</button></div>
+        <p id="keep-said" class="small" role="status"></p>
+      </form>
       <div class="now"><button id="prev" aria-label="Previous pack">←</button><strong id="name" aria-live="polite">Waffle</strong><button id="next" aria-label="Next pack">→</button><button id="like" class="star" aria-label="Add it to your favorites">☆</button>
-        <button id="wear" class="main">Put it on</button><button id="map">Another map</button></div>
+        <button id="wear" class="main">Put it on</button><button id="map">Another map</button>
+        <button id="save-my">Save to My packs</button><button id="export">Export</button><button id="export-all" hidden>Export all</button><button id="import">Import</button></div>
       <div class="mixer"><div class="chips" id="chips" role="group" aria-label="Change one piece"></div>
         <div class="do"><button id="surprise">Surprise me</button><button id="undo" disabled>Undo</button><label id="only" hidden><input type="checkbox" id="only-liked"> Only favorites</label></div></div>
       <p class="hint" id="hint">Click a piece on the field to swap it. Arrow keys or WASD roll the ball.</p>
@@ -41,20 +49,35 @@
       <div id="ready" hidden>
         <h2>Ready</h2>
         <p id="on-now" role="status"></p>
-        <p>"Put it on" opens the game's textures page in a new tab and saves the pack there. Then start a game. In a mix, the game may still show the tiles of the pack that gives the walls: that part is not proven yet.</p>
+        <p>"Put it on" opens the game's textures page in another tab and saves the pack there. You see it from your next game. That page also has every pack on one shelf, with your favorites.</p>
+        <p id="newer" hidden>There is a <a href="script/use-packs.user.js" target="_blank">new version of the script</a>. It tells this page when the game has saved a pack.</p>
         <button id="back">Back to mine</button>
       </div>
+    </div>
+    <div class="box" id="need" hidden>
+      <h2 id="need-title"></h2>
+      <p id="need-words"></p>
+      <form id="need-form"><button id="need-get" type="button"></button><textarea id="need-text" rows="3" spellcheck="false" placeholder="https://" aria-label="Web addresses of the pictures, one on each line"></textarea><button id="need-save" class="main">Save the addresses</button></form>
+      <p id="need-said" class="small" role="status"></p>
     </div>
   </section>
   <section id="mix">
     <h2 id="mix-name">Your mix</h2>
     <p id="mix-about"></p>
+    <p id="mix-tiles" hidden></p>
     <ul class="parts" id="parts"></ul>
     <div class="row"><button id="link">Copy the link</button><button id="nine">Download the pictures</button></div>
     <p id="mix-said" class="small" role="status"></p>
   </section>
   <section>
     <h2>Pick a pack</h2>
+    <div id="my">
+      <h3>My packs</h3>
+      <div class="row"><button id="upload" class="main">Upload a pack</button><button id="upload-folder">Choose a folder</button><p id="my-kept"></p></div>
+      <p id="my-none">Drop the pictures of a pack, a folder or a zip file anywhere on this page. A few of the nine pictures are enough.</p>
+      <div class="cards" id="my-cards"></div>
+    </div>
+    <h3>All packs</h3>
     <div class="find"><input id="find" type="search" placeholder="Find by name or maker" aria-label="Find a pack by its name or maker"><select id="maker" aria-label="Maker"><option value="">Every maker</option></select></div>
     <div class="tags kinds" id="kinds" role="group" aria-label="Category"></div>
     <div class="tags looks" id="tags" role="group" aria-label="Look"></div>
@@ -73,6 +96,7 @@
       <label>Blue<input type="color" id="c-blue" value="#3f8cff"></label>
       <button id="lucky">Random colors</button>
       <button id="save" class="main">Download my pack</button>
+      <button id="keep-paint">Save to My packs</button>
     </div>
     <p id="said" class="small" role="status"></p>
     <p class="small">To draw your own walls and pieces, use <a href="template/tiles-guide.png">the guide</a> and <a href="template/tiles-start.png">the picture to paint over</a>. <a href="https://github.com/OpenTagGames/flag-texture-packs/blob/main/template/README.md">Ten minutes, step by step</a>.</p>
@@ -84,5 +108,8 @@
   <footer><p><a href="https://github.com/OpenTagGames/flag-texture-packs">The code and our packs are on GitHub</a></p><p class="small">Our own packs: CC BY 4.0. Code: MIT. The packs by other makers belong to them and load from <a href="https://github.com/TagPro-gg/tagpro-texture-packs">their public repository</a>. An unofficial fan project, not made by the makers of the game.</p></footer>
   <footer id="pages"><a href="https://opentaggames.github.io/map-finder/">Map finder</a> <a href="https://classic-map-editor.pages.dev">Map editor</a> <a aria-current="page">Texture packs</a> <a href="https://opentaggames.github.io/rolling-flags/">Rolling flags in TypeScript</a> <a href="https://opentaggames.github.io/rolling-flags-rs/">Rolling flags in Rust</a> <a href="https://github.com/OpenTagGames">Code on GitHub</a></footer>
 </main>
+<input type="file" id="files" multiple hidden accept="image/*,.zip,.json"><input type="file" id="folder" webkitdirectory hidden>
+<div class="drop" id="drop" hidden>Drop your pack here</div>
+<div class="toast" id="toast" hidden><p id="toast-text" role="status"></p><button id="toast-undo">Undo</button><button id="toast-close" aria-label="Close">×</button></div>
 <script type="module" src="page.js"></script>
 </html>

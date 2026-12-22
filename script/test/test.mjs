@@ -71,31 +71,36 @@ try {
   const mix = ['_celeste', 'waffle', 'waffle', '_flat', 'waffle', 'waffle', 'waffle', 'waffle', '_bold', 'waffle', '_sharp', '_celeste', '_bold'], THEIRS = script.match(/const THEIRS = '([^']+)'/)[1];
   {
     const { page, errors, boxes } = await open(script, `#mix=${mix.join('.')}`, GALLERY); await says(page, 'Your mix is on.'); const now = await boxes();
-    assert.equal(now[0], `${THEIRS}celeste/tiles.png#mix=${mix.slice(0, 10).join('.')}`); assert.equal(now[1], `${THEIRS}sharp/speedpad.png`); assert.equal(now[8], `${THEIRS}celeste/gravitywell.png`);
+    assert.equal(now[0], `${THEIRS}celeste/tiles.png`); assert.ok(now.every((v) => !v.includes('#')), 'plain addresses only'); await says(page, 'you see those of Celeste.'); assert.equal(now[1], `${THEIRS}sharp/speedpad.png`); assert.equal(now[8], `${THEIRS}celeste/gravitywell.png`);
     assert.ok(encodeURIComponent(JSON.stringify(now)).length < 3500, 'the game can keep it'); assert.deepEqual(errors, []); await page.close();
     const one = await open(script, '#mix=_sharp', GALLERY); await says(one.page, 'Sharp is on.'); assert.equal((await one.boxes())[0], `${THEIRS}sharp/tiles.png`); await one.page.close();
     const bad = await open(script, '#mix=_nobody', GALLERY); await says(bad.page, 'does not know that pack'); await bad.page.close();
   }
-  /* a page that loads its pictures the way the game does: it waits for the mixed picture, and gets the walls' pack when a picture is missing */
-  for (const broken of [false, true]) {
-    const page = await browser.newPage(), errors = []; page.on('pageerror', (e) => errors.push(String(e)));
-    const colors = { celeste: 'red', waffle: 'lime', flat: 'blue', bold: 'yellow' }, pics = {};
-    for (const [k, c] of Object.entries(colors)) pics[k] = Buffer.from((await page.evaluate((c) => { const v = Object.assign(document.createElement('canvas'), { width: 640, height: 440 }), g = v.getContext('2d'); g.fillStyle = c; g.fillRect(0, 0, 640, 440); if (c !== 'lime') { g.fillStyle = 'black'; g.fillRect(520, 160, 40, 40); } return v.toDataURL(); }, c)).split(',')[1], 'base64');
-    const src = `${THEIRS}celeste/tiles.png#mix=${mix.slice(0, 10).join('.')}`, GAME = 'https://tagpro.koalabeast.com/game';
-    await page.route('**/*', async (r) => {
-      const u = r.request().url().split('#')[0]; if (u === GAME) return r.fulfill({ contentType: 'text/html', body: `<!doctype html><body><div id="assets"><img id="tiles" src="${src}"><img id="splats" src="${THEIRS}bold/splats.png"></div><script>addEventListener('DOMContentLoaded', () => setTimeout(async () => { const all = [...document.querySelectorAll('#assets img')]; for (const i of all) { i.crossOrigin = 'Anonymous'; const s = i.getAttribute('src'); if (s !== null) i.setAttribute('src', s); } await Promise.all(all.map((e) => e.complete && e.naturalWidth > 0 ? 0 : new Promise((ok) => e.addEventListener('load', () => { if (e.complete && e.naturalWidth > 0) ok(); })))); const c = Object.assign(document.createElement('canvas'), { width: 640, height: 440 }), g = c.getContext('2d'); g.drawImage(document.getElementById('tiles'), 0, 0); window.saw = [[10, 10], [540, 180], [500, 140], [540, 60], [580, 20]].map(([x, y]) => [...g.getImageData(x, y, 1, 1).data].slice(0, 3).join()); }, 0));</script>` });
-      const k = Object.keys(colors).find((n) => u.includes(`/${n}/`)); if (!k || (broken && k === 'flat')) return r.abort(); await new Promise((ok) => setTimeout(ok, k === 'waffle' ? 400 : 20)); return r.fulfill({ contentType: 'image/png', body: pics[k], headers: { 'access-control-allow-origin': '*' } });
-    });
-    await page.addInitScript({ content: SHIM() + script }); await page.goto(GAME); await page.waitForFunction(() => window.saw, null, { timeout: 12000 });
-    assert.deepEqual(await page.evaluate(() => window.saw), broken ? ['255,0,0', '0,0,0', '255,0,0', '255,0,0', '255,0,0'] : ['255,0,0', '0,255,0', '0,0,255', '255,255,0', '0,255,0'], broken ? 'the walls\' pack when one is missing' : 'each piece from its own pack');
-    assert.deepEqual(errors, []); await page.close();
+  { const at = [...script.matchAll(/^\/\/ @match\s+(\S+)/gm)].map((m) => m[1]); assert.deepEqual(at, [URL_, `${GALLERY}*`], 'only the textures page and the gallery, never a game page'); assert.ok(!/#assets|\/game\b/.test(script), 'nothing for a game page is in it'); }
+  /* what 1.3 believed to be on is not believed any more */
+  { const { page } = await open(); assert.equal(await page.evaluate(() => kept.saved ?? null), null); await page.close(); }
+  /* on only after the page said saved; "Back to mine" brings the first addresses back */
+  {
+    const { page, boxes } = await open(script, '', GALLERY), go = async (hash, press = '') => { await page.evaluate((h) => { location.hash = h; }, hash); if (press) await page.getByRole('button', { name: press, exact: true }).click(); };
+    await page.evaluate(() => { document.getElementById('tiles').value = 'https://pictures.example/old/tiles.png'; }); const old = await boxes();
+    await go('#mix=_sharp'); await says(page, 'A link brought you here with the texture pack Sharp.'); assert.equal(await page.evaluate(() => kept.saved ?? null), null, 'a link alone does nothing');
+    await page.getByRole('button', { name: 'Use Sharp now', exact: true }).click(); await says(page, 'Sharp is on.'); assert.equal(await page.evaluate(() => kept.saved.mix), '_sharp');
+    const line = Buffer.from(JSON.stringify([['Reef of mine', ...addresses('reef')]])).toString('base64url'); await go(`#own=flag-packs:${line}`, 'Use Reef of mine now'); await says(page, 'Reef of mine is on.'); assert.deepEqual(await boxes(), addresses('reef')); assert.deepEqual(await page.evaluate(() => [kept.saved.mix, kept.saved.name]), ['', 'Reef of mine']); assert.ok(await page.getByRole('button', { name: 'Use Reef of mine', exact: true }).count(), 'it stands on the shelf');
+    const broken = Buffer.from(JSON.stringify([['Bad one', ...addresses('broken')]])).toString('base64url'); await go(`#own=flag-packs:${broken}`, 'Use Bad one now'); await says(page, 'Bad one was not put on.'); assert.equal(await page.evaluate(() => kept.saved.name), 'Reef of mine', 'not saved, so not on');
+    await go('#back', 'Put them back'); await says(page, 'Your earlier textures are back.'); assert.deepEqual(await boxes(), old); assert.equal(await page.evaluate(() => kept.saved.name), ''); await page.close();
   }
-  /* what the gallery put on goes into the game whole, or not at all */
-  for (const broken of [false, true]) {
-    const page = await browser.newPage(), GAME = 'https://tagpro.koalabeast.com/game', names = ['tiles', 'speedpadRed', 'gravityWell'];
-    await page.route('**/*', (r) => { const u = r.request().url(); if (u === GAME) return r.fulfill({ contentType: 'text/html', body: `<!doctype html><body><div id="assets">${names.map((n) => `<img id="${n}" src="https://pictures.example/${n}.png">`).join('')}</div>` }); if (broken && u.includes('/sharp/splats')) return r.abort(); return r.fulfill({ contentType: 'image/png', body: DOT, headers: { 'access-control-allow-origin': '*' } }); });
-    await page.addInitScript({ content: SHIM({ on: '_sharp' }) + script }); await page.goto(GAME); await page.waitForTimeout(500);
-    const seen = await page.evaluate(() => [...document.querySelectorAll('#assets img')].map((i) => i.src)); assert.ok(seen.every((u) => u.includes(broken ? 'pictures.example' : u.includes('gravitywell') ? '/classic/' : '/sharp/')), seen.join(' ')); await page.close();
+  /* the shelf: all packs, groups, search, star, Undo; packs the page has already are only found by a search */
+  for (const [w, h] of [[1366, 768], [390, 844]]) {
+    const page = await browser.newPage({ viewport: { width: w, height: h } }), errors = [], asked = []; page.on('pageerror', (e) => errors.push(String(e)));
+    await page.route('**/*', (r) => { const u = r.request().url().split('#')[0]; if (u === URL_) return r.fulfill({ contentType: 'text/html', body: html.replace('id="texture-pack-data">[]', 'id="texture-pack-data">[{"name":"Celeste"}]') }); asked.push(u); return r.fulfill({ contentType: 'image/png', body: DOT, headers: { 'access-control-allow-origin': '*' } }); });
+    await page.goto(URL_); await page.addScriptTag({ content: SHIM({ liked: { packs: ['waffle'], mixes: [mix.join('.')] } }) + script }); await page.waitForSelector('#flag-texture-packs .grid');
+    const list = JSON.parse(script.match(/const BUILT_IN = (.*);\n/)[1]).packs, group = (n) => page.locator('.groups button', { hasText: new RegExp(`^${n} \\(`) }), seen = () => page.locator('.grid .card:visible').count();
+    assert.equal(await page.locator('.groups button').first().textContent(), 'Favorites (2)'); assert.equal(await seen(), list.length); /* one mix more, the one the page offers less */
+    await page.waitForTimeout(400); assert.ok(asked.length < 40, `${asked.length} pictures at first`); assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'not wider than the window');
+    await page.fill('#flag-texture-packs input[type=search]', 'celeste'); assert.equal(await seen(), 1); await page.fill('#flag-texture-packs input[type=search]', 'qqqq'); await says(page, 'No pack fits.'); await page.fill('#flag-texture-packs input[type=search]', '');
+    await group('Favorites').click(); assert.equal(await seen(), 2); await page.getByRole('button', { name: 'Use Waffle', exact: true }).click(); await says(page, 'Waffle is on.'); assert.equal(await page.getByRole('button', { name: 'Use Waffle', exact: true }).getAttribute('aria-pressed'), 'true');
+    await page.getByRole('button', { name: 'Use Mix 1' }).click(); await says(page, 'you see those of Celeste.'); await page.getByRole('button', { name: 'Close', exact: true }).click(); await page.locator('.top').getByRole('button', { name: 'Undo' }).click(); await says(page, 'Your earlier textures are back.'); assert.equal(await page.evaluate(() => kept.saved.mix), 'waffle');
+    await page.getByRole('button', { name: 'Favorite: Waffle' }).click(); assert.equal(await seen(), 1); assert.deepEqual(await page.evaluate(() => kept.liked.packs), []); assert.deepEqual(errors, []); await page.close();
   }
   console.log('All tests passed.');
 } finally { await browser.close(); }

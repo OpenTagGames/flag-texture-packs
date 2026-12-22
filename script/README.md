@@ -1,22 +1,21 @@
 # Texture pack script
 
-A browser script for the classic flag game. It puts the packs and mixes of [the gallery](https://opentaggames.github.io/flag-texture-packs/) on with one press, and lets you change them from a small strip in the game.
+A browser script for the classic flag game. It puts the packs and mixes of [the gallery](https://opentaggames.github.io/flag-texture-packs/) on with one press, and shows all of them on the game's own textures page.
 
 ## For players
 
 1. Add a userscript manager to your browser, for example [Violentmonkey](https://violentmonkey.github.io) or Tampermonkey. In Chrome and Edge, open the extension's details and switch on "Allow user scripts".
 2. [Install the script](https://opentaggames.github.io/flag-texture-packs/script/use-packs.user.js) and confirm.
-3. Press "Put it on" in the gallery. The pack shows from your next game.
+3. Press "Put it on" in the gallery. The game's textures page opens, and the script fills in the nine boxes and saves them. The pack shows from your next game.
 
-In a game, the key `\` or the small button opens the strip. You can choose another key there, and hide the button. "Back to mine" lets the game's own textures through again: the script never changes them.
+Or open the game's textures page: a shelf there shows every pack with a picture. Choose a group, search by name or maker, press the star for your favorites, and press a pack to put it on. "Undo" brings the earlier one back. The packs that the game has among its own stand below, as before; on the shelf you find them when you search. "Back to mine" in the gallery puts the textures back that you had before the first pack.
 
 ## Your own packs
 
-1. Open the textures page of the game. "My packs" stands above the game's own packs.
-2. Press "Paste addresses" and paste the nine addresses of a pack, all at once. The script sorts them into the right boxes by their file names. Give the pack a name.
-3. Press the pack. It shows from your next game. "Undo" brings the earlier one back.
+1. On the shelf, press "Paste addresses" and paste the nine addresses of a pack, all at once. The script sorts them into the right boxes by their file names. Give the pack a name.
+2. Press the pack. "My packs" shows only your own; there you change, move and remove them.
 
-"Previous" and "Next" go through your packs. "Copy my packs for a friend" makes one line of text that your friend pastes under "From a friend".
+"Copy my packs for a friend" makes one line of text that your friend pastes under "Import". "Export my packs" saves the same as a file. Pictures on your computer have no address yet: "Upload pictures" leads to the gallery, which says what to do.
 
 An example of what you can paste:
 
@@ -28,9 +27,9 @@ Boxes without an address keep the game's own picture.
 
 ## How it works
 
-When a game page opens, the script replaces the nine pictures before the game reads them. The tiles of a mix come from several packs, so the script lays that one picture together. If a picture does not come within eight seconds, the game shows your own textures.
+The script fills in the nine boxes of the game's textures page and presses its button. It says that a pack is on only after that page has answered. It never runs inside a game. The game takes one picture for all tiles, so a mix shows the tiles of the pack the walls are from.
 
-It keeps what is on, your favorites, mixes and key in the store of the userscript manager. Once a day it reads the list of packs from the gallery: names, categories and colors, never code. It sends nothing about you.
+It keeps what is on, your textures from before, your favorites, and mixes in the store of the userscript manager. Once a day, and once an hour on the textures page, it reads the list of packs from the gallery: names, categories and colors, never code. It sends nothing about you.
 
 ## For developers
 

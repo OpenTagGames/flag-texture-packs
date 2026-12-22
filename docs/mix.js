@@ -28,10 +28,9 @@ function readMix(text, many = PARTS.length) {
   const ids = String(text).split('.'); if (ids.length === 1) while (ids.length < many) ids.push(ids[0]);
   return ids.length === many && ids.every((id) => /^_?[a-z0-9][a-z0-9-]{1,39}$/.test(id)) ? ids : null;
 }
-/* the nine addresses of a mix. A tiles picture out of several packs has no address of its own: it gets the address of the walls' pack with the
-   mix behind the #. The script lays it together when a game opens; without the script the game shows the walls' pack */
+/* the nine addresses of a mix, each a plain address of a picture. A tiles picture out of several packs has none: then it is that of the walls' pack */
 function mixAddresses(base, ids) {
-  const tiles = ids.slice(0, IN_TILES), at = { tiles: pictureAt(base, ids[0], 'tiles') + (tiles.every((id) => id === ids[0]) ? '' : `#mix=${tiles.join('.')}`) };
+  const at = { tiles: pictureAt(base, ids[0], 'tiles') };
   PARTS.slice(IN_TILES).forEach((p, i) => p.files.forEach((f) => { at[f] = pictureAt(base, ids[IN_TILES + i], f); }));
   return ['tiles', 'speedpad', 'speedpadred', 'speedpadblue', 'portal', 'portalred', 'portalblue', 'splats', 'gravitywell'].map((f) => at[f]);
 }

@@ -15,11 +15,21 @@ Click a wall, a boost, a flag or any other piece on the field. A strip shows tha
 ## Put one on
 
 1. The first time, follow the two steps under the field in the gallery: add an extension that runs small scripts, and [install our script](https://opentaggames.github.io/flag-texture-packs/script/use-packs.user.js). Then the page says "Ready".
-2. Press "Put it on". That is all: the pack shows from your next game.
+2. Press "Put it on". The game's textures page opens in another tab, and the script fills in its nine boxes and saves them. The pack shows from your next game.
 
-The script works on the game's own textures page only and never runs inside a game. There every pack of the gallery has a card: one press puts it on.
+The script also puts a shelf on the game's own textures page: every pack with a picture, by group, name or maker, with your favorites and saved mixes. One press puts a pack on, and "Undo" takes it back. New packs arrive by themselves. The script never runs inside a game. [What the script does and keeps](script/README.md).
 
 Without the script, "Copy the nine addresses" works for a single pack.
+
+The game takes one picture for all tiles. When the tiles of a mix come from several packs, it shows those of the pack the walls are from. To have them all, save the mix to My packs and give its tiles picture a web address.
+
+## My packs
+
+"Upload a pack" takes the pictures of a pack, a folder or a zip file, also by dropping them on the page. A few of the nine pictures are enough: the rest comes from a pack you choose. You see it on the field at once. "Save to My packs" keeps a mix or your own colors the same way.
+
+Your packs are kept in your browser, and nothing is sent anywhere. "Export" makes a zip file with the nine pictures and a small `pack.json` (name and maker), "Export all" puts every pack into one file, and "Import" reads both. Nothing is overwritten: a second pack of the same name gets a number.
+
+The game only takes pictures that have a web address. To wear a pack of your own there, put its pictures on a site that hosts pictures and paste the addresses once; the page keeps them with the pack.
 
 ## Paint your own in ten minutes
 
@@ -40,6 +50,7 @@ Choose four colors in [the gallery](https://opentaggames.github.io/flag-texture-
 - A new pack is one folder in `docs/packs/` with nine pictures and a file `about.json`; `tools/build.py` takes its entry into `docs/packs.json`. The categories stand in `docs/categories.json`.
 - `docs/mix.js` lays a mix together, on the page and in the script. `tools/build.py` copies it into the script.
 - `python3 tools/theirs.py` writes `docs/theirs.json`, the list of the packs by other makers. Their pictures are not in here: the page loads them from [their public repository](https://github.com/TagPro-gg/tagpro-texture-packs) at one fixed state.
+- `docs/shelf.js` reads pictures, folders and zip files and keeps "My packs" in the browser (IndexedDB).
 - `docs/field.js` draws a map from the nine pictures alone. Copy it into your own project if you like.
 
 ## Licence

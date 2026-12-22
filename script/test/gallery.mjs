@@ -61,7 +61,7 @@ try {
     await page.click('#undo'); await settle(page, mix); assert.notEqual(await ready(page), mix); assert.equal((await ready(page)).split('.')[12], 'waffle', 'Undo takes the last piece back');
     for (let i = 0; i < 6; i++) { const was = await ready(page); await page.click('#surprise'); await settle(page, was); await page.waitForTimeout(150); await page.evaluate(() => scrollTo(0, 0)); if (i < 4) await shot(`surprise${i}`); }
     const [zip] = await Promise.all([page.waitForEvent('download'), page.click('#nine')]); assert.equal(zip.suggestedFilename(), 'my-mix.zip');
-    const inside = fs.readFileSync(await zip.path()).toString('latin1'); assert.equal((inside.match(/PK\x01\x02/g) ?? []).length, 10); assert.match(inside, /Walls: .+ by .+/); if (shots) await zip.saveAs(`${shots}/my-mix-${w}.zip`);
+    const inside = fs.readFileSync(await zip.path()).toString('latin1'); assert.equal((inside.match(/PK\x01\x02/g) ?? []).length, 11); assert.match(inside, /Walls: .+ by .+/); if (shots) await zip.saveAs(`${shots}/my-mix-${w}.zip`);
     await page.locator('#mix').scrollIntoViewIfNeeded(); await shot('list');
     await page.evaluate(() => scrollTo(0, 0)); await page.click('#wear'); assert.match(await page.locator('#wish').textContent(), /as soon as the script is there/); await page.waitForTimeout(800); await shot('setup');
     await page.evaluate(() => scrollTo(0, 0));
@@ -99,9 +99,11 @@ try {
     const c = await browser.newContext({ viewport: { width: 1366, height: 768 } }), code = fs.readFileSync(path.join(ROOT, 'script/use-packs.user.js'), 'utf8').replace(/const BASE = '[^']+'/, `const BASE = '${HOME}'`);
     await c.addInitScript({ content: `{ const all = () => JSON.parse(localStorage.getItem('stand-in') ?? '{}'); window.GM_getValue = (k, none) => all()[k] ?? none; window.GM_setValue = (k, v) => localStorage.setItem('stand-in', JSON.stringify({ ...all(), [k]: v })); }\n${code}` });
     const page = await c.newPage(); await page.goto(HOME); await page.waitForSelector('#ready:not([hidden])'); assert.ok(await page.locator('#steps').isHidden()); assert.match(await page.locator('#on-now').textContent(), /Your own textures/);
-    await page.click('#wear'); await page.waitForFunction(() => /^Waffle is on/.test(document.getElementById('on-now').textContent)); assert.equal(await page.locator('#wear').textContent(), 'It is on'); assert.equal(c.pages().length, 1, 'no other page opens');
-    await page.click('#like'); await page.waitForFunction(() => JSON.parse(JSON.parse(localStorage.getItem('stand-in')).liked ? JSON.stringify(JSON.parse(localStorage.getItem('stand-in')).liked) : '{"packs":[]}').packs.includes('waffle')); await page.locator('#setup').scrollIntoViewIfNeeded(); if (shots) await page.screenshot({ path: `${shots}/ready.png` });
-    await page.click('#back'); await page.waitForFunction(() => /Your own textures/.test(document.getElementById('on-now').textContent)); await c.close();
+    await c.route(/\/textures\/$/, (r) => r.fulfill({ contentType: 'text/html', body: 'the game' }));
+    const [tab] = await Promise.all([c.waitForEvent('page'), page.click('#wear')]); await tab.waitForURL(/#mix=waffle$/); await tab.close(); assert.match(await page.locator('#on-now').textContent(), /is being saved/); assert.ok(!(await page.evaluate(() => JSON.parse(localStorage.getItem('stand-in') ?? '{}').saved)), 'not on before the game said so');
+    await page.click('#like'); await page.waitForFunction(() => JSON.parse(localStorage.getItem('stand-in') ?? '{}').liked?.packs.includes('waffle')); await page.locator('#setup').scrollIntoViewIfNeeded(); if (shots) await page.screenshot({ path: `${shots}/ready.png` });
+    await page.evaluate(() => localStorage.setItem('stand-in', JSON.stringify({ ...JSON.parse(localStorage.getItem('stand-in')), saved: { mix: 'waffle', name: 'Waffle', at: 1 } }))); await page.reload(); await page.waitForFunction(() => /^Waffle is saved/.test(document.getElementById('on-now').textContent)); assert.equal(await page.locator('#wear').textContent(), 'Put it on again');
+    const [last] = await Promise.all([c.waitForEvent('page'), page.click('#back')]); await last.waitForURL(/#back$/); await c.close();
   }
   /* a pack that does not load is left out */
   {
