@@ -1,33 +1,36 @@
 // ==UserScript==
-// @name         Flag texture packs: my packs and one press import
+// @name         Flag texture packs
 // @namespace    flag-texture-packs
-// @version      1.1.0
-// @description  Keeps your texture packs on the game's textures page. When you press a pack, the script fills in the nine boxes and presses Import Textures for you.
+// @version      1.3.0
+// @description  Puts texture packs and mixes from the gallery on with one press, and lets you change them from a small strip in the game.
 // @license      MIT
 // @homepageURL  https://opentaggames.github.io/flag-texture-packs/
 // @updateURL    https://opentaggames.github.io/flag-texture-packs/script/use-packs.user.js
 // @downloadURL  https://opentaggames.github.io/flag-texture-packs/script/use-packs.user.js
 // @match        https://tagpro.koalabeast.com/textures/
+// @match        https://*.koalabeast.com/game*
 // @match        https://opentaggames.github.io/flag-texture-packs/*
-// @run-at       document-idle
+// @run-at       document-start
 // @noframes
-// @grant        none
+// @grant        GM_getValue
+// @grant        GM_setValue
+// @grant        GM_addValueChangeListener
+// @grant        GM_xmlhttpRequest
+// @connect      opentaggames.github.io
 // ==/UserScript==
 
-/* What this script does, on the textures page of the classic flag game:
-   - "My packs" is a shelf for your own packs: save the textures you use now, paste the addresses of pictures, or take packs from a line
-     of text a friend sent you. When you press a pack, the script fills in the boxes and presses Import Textures for you. "Undo" puts your
-     earlier textures back. "Previous" and "Next", or the left and right arrow keys, put one pack after the other on. A pack shows from
-     your next game.
-   - It shows the packs of the gallery above the game's own, and puts one on when you press "Put it on" in the gallery. A link to a pack on
-     any other page changes nothing until you press "Use ... now".
-   - In the gallery itself it only leaves a mark that says it is installed.
-   What it keeps: your own packs (their names and addresses) and your two choices beside "Next", in this browser, on this page only
-   (localStorage), and for Undo the nine addresses that stood in the boxes before, in this tab only (sessionStorage).
-   What it does not do:
-   - It reads nothing about you and sends nothing itself. The game's own page saves your textures, as when you press the button yourself.
-     What you share, you copy and send yourself.
-   - It loads no other script. It loads only the pictures of the packs, and an address you paste is only ever used as a picture.
+/* What this script does:
+   - In the gallery: "Put it on" is kept here in the script, with your favorites and saved mixes. The page shows what is on.
+   - In a game: when the page opens, the script hands the game the pictures of what is on, before the game reads them. A small button, or a
+     key you choose, opens a strip: favorites, categories, single pieces, "Surprise me" and "Back to mine". A change shows from the next game,
+     because the game reads its pictures only once. If a picture does not come in time, the game shows your own textures.
+   - "Back to mine": the script lets your own textures of the game through again. It never changes them.
+   - On the game's textures page: "My packs", a shelf for your own packs: save the textures you use now, paste the addresses of pictures,
+     or take packs from a line of text a friend sent you. There the script fills in the boxes and presses Import Textures for you.
+   What it keeps, in your browser only: what is on, favorites, saved mixes, the key, the list of packs (in the script's own store); your own
+   packs and two choices (localStorage of the textures page); the nine addresses for Undo (in the tab).
+   What it loads: the list of packs from the gallery once a day (names, colors and categories, never code), and the pictures of the packs.
+   It reads nothing about you and sends nothing about you. What you share, you copy and send yourself.
    This is an unofficial fan script. It is not made by the makers of the game. */
 (function () {
   'use strict';
@@ -45,51 +48,309 @@
   /* The gallery: the address of the folder that holds packs/ and previews/. To use a folder of your own, change the address here and in the
      @match line above. The host must allow other sites to read the pictures (Access-Control-Allow-Origin: *). */
   const BASE = 'https://opentaggames.github.io/flag-texture-packs/', HOME = new URL(BASE).origin;
-  if (location.origin === HOME) { document.documentElement.dataset.packScript = '1.1.0'; return; }
-  /* folder and name of each pack. tools/build.py writes this list from packs.json */
-  const PACKS = [
-    ['mint-stripe', 'Mint Stripe'],
-    ['red-canyon', 'Red Canyon'],
-    ['ice-cave', 'Ice Cave'],
-    ['log-cabin', 'Log Cabin'],
-    ['eight-bit-brick', 'Eight Bit Brick'],
-    ['cut-grass', 'Cut Grass'],
-    ['night-garden', 'Night Garden'],
-    ['pixel-temple', 'Pixel Temple'],
-    ['daylight', 'Daylight'],
-    ['blue-slate', 'Blue Slate'],
-    ['pixel-glacier', 'Pixel Glacier'],
-    ['waffle', 'Waffle'],
-    ['amethyst', 'Pixel Amethyst'],
-    ['pink-pearl', 'Pink Pearl'],
-    ['circuit-board', 'Circuit Board'],
-    ['sandstone', 'Sandstone'],
-    ['key-pattern', 'Key Pattern'],
-    ['pixel-bamboo', 'Pixel Bamboo'],
-    ['lava-rock', 'Lava Rock'],
-    ['high-contrast', 'High Contrast'],
-    ['blue-reef', 'Blue Reef'],
-    ['rooftops', 'Rooftops'],
-    ['brass-works', 'Brass Works'],
-    ['neon-edge', 'Neon Edge'],
-    ['plain-paper', 'Plain Paper'],
-    ['harbor-wall', 'Harbor Wall'],
-    ['moon-base', 'Moon Base'],
-    ['graveyard', 'Graveyard'],
-    ['pebble-wall', 'Pebble Wall'],
-    ['red-planet', 'Red Planet'],
-    ['autumn-brick', 'Autumn Brick'],
-    ['windmill', 'Windmill'],
-    ['snow-field', 'Snow Field'],
-    ['savanna', 'Savanna'],
-    ['slate-garden', 'Slate Garden'],
-    ['pixel-timber', 'Pixel Timber'],
-    ['iron-forge', 'Iron Forge'],
-    ['midnight', 'Midnight'],
-    ['bog', 'Bog'],
-    ['old-ruins', 'Old Ruins'],
-  ];
+  /* the pages that may ask this script to put a pack on */
+  const PAGES = [BASE];
+  /* the packs: id, name, maker, looks, categories, colors, row in the sheets of small pieces. tools/build.py writes this line and docs/list.json */
+  const BUILT_IN = {"made":1797968056,"categories":[["cute","Girly and cute"],["clean","Clean and flat"],["precision","Precision"],["materials","Materials"],["nature","Nature and seasons"],["neon","Dark and neon"],["food","Food and fun"],["retro","Retro"],["classic","Classic and community"]],"packs":[["mint-stripe","Mint Stripe","",["day","painted"],["food","cute"],["ace5d1","f9ecd6","b07d3b","71636d","d23c55"],0],["red-canyon","Red Canyon","",["day","painted"],["nature"],["b36c4e","ebca9b","847351","7e7485","af4c46"],1],["ice-cave","Ice Cave","",["dark","painted"],["nature"],["e2ecf5","243b4b","8a8f6c","677b8c","e44a62"],2],["log-cabin","Log Cabin","",["dark","painted"],["materials"],["70573d","495151","9c8e5f","7e808f","f06a7d"],3],["eight-bit-brick","Eight Bit Brick","",["dark","pixel","painted"],["retro"],["71718b","242438","897b39","61616f","e72727"],4],["cut-grass","Cut Grass","",["dark","painted"],["nature"],["235b34","193c35","777d3c","676d69","f06a78"],5],["night-garden","Night Garden","",["dark","painted"],["nature","neon"],["3d3b62","2b344c","9c8e5f","7e7f8e","f06a7d"],6],["pixel-temple","Pixel Temple","",["dark","pixel","painted"],["retro"],["8e9880","556050","958860","7d7f8f","f06a7d"],7],["daylight","Daylight","",["day","flat"],["clean","precision"],["9299a3","f8f9fb","a28938","9395a6","af4c46"],8],["blue-slate","Blue Slate","",["dark","flat"],["clean","precision"],["4b5878","232a3d","eacf70","b1aeba","e4445a"],9],["pixel-glacier","Pixel Glacier","",["day","pixel","painted"],["retro","nature"],["aecce3","dbe8f0","7d704a","7d7f8f","af4c46"],10],["waffle","Waffle","",["day","painted"],["food"],["c38e61","f2e3cc","85774d","838393","af4c46"],11],["amethyst","Pixel Amethyst","",["dark","pixel","painted"],["retro","materials"],["564d84","413f5f","958860","7d7f8f","f06a7d"],12],["pink-pearl","Pink Pearl","",["day","painted"],["cute","materials"],["af82a4","f0e9f0","aa8155","6f6074","d23c55"],13],["circuit-board","Circuit Board","",["dark","painted"],["materials","neon"],["25292f","0f3c28","766e31","63686c","f06c7d"],14],["sandstone","Sandstone","",["day","painted"],["materials","nature"],["ab7951","e4c496","9e7436","645b5f","c43051"],15],["key-pattern","Key Pattern","",["day","pixel","painted"],["materials"],["978a83","dcddce","7d704a","7d7f8f","af4c46"],16],["pixel-bamboo","Pixel Bamboo","",["day","pixel","painted"],["retro","nature"],["9aa864","d2d2bd","7d704a","7d7f8f","af4c46"],17],["lava-rock","Lava Rock","",["dark","painted"],["materials","nature"],["44373c","5c5559","928560","6f6e7a","f06a7d"],18],["high-contrast","High Contrast","",["dark","flat","neon"],["precision","clean","neon"],["ffffff","000000","ffe600","ba2eab","e72020"],19],["blue-reef","Blue Reef","",["day","pixel","painted"],["nature"],["6d73a0","d3e8e1","7d704a","7d7f8f","af4c46"],20],["rooftops","Rooftops","",["dark","painted"],["materials"],["93543d","27273a","7e7146","68666e","f06a7d"],21],["brass-works","Brass Works","",["dark","painted"],["materials"],["b1925e","57535d","918561","6e6e7b","f06a7d"],22],["neon-edge","Neon Edge","",["dark","painted","neon"],["neon"],["192238","0f1727","6e7a4b","606673","e9536e"],23],["plain-paper","Plain Paper","",["day","flat"],["clean","cute"],["8b8476","ebe4d6","a37807","9395a6","d74045"],24],["harbor-wall","Harbor Wall","",["day","painted"],["materials"],["65778b","d9d2c4","827346","808191","af4c46"],25],["moon-base","Moon Base","",["day","painted"],["materials","clean"],["d1d6dc","a1a3a9","978047","595c64","af4c46"],26],["graveyard","Graveyard","",["dark","pixel","painted"],["nature","neon"],["5e647c","464c5d","958860","7d7f8f","f06a7d"],27],["pebble-wall","Pebble Wall","",["day","pixel","painted"],["materials"],["7e7870","cccfb9","7d704a","7d7f8f","af4c46"],28],["red-planet","Red Planet","",["day","painted"],["nature"],["5d6379","e3c0a0","86794c","615e64","af4c46"],29],["autumn-brick","Autumn Brick","",["day","painted"],["materials","nature"],["776055","c4ac89","817346","808090","af4c46"],30],["windmill","Windmill","",["day","pixel","painted"],["materials"],["65818f","dcd7c9","7d704a","7d7f8f","af4c46"],31],["snow-field","Snow Field","",["day","pixel","painted"],["nature"],["b6c5d7","cbd6e3","7d704a","7d7f8f","af4c46"],32],["savanna","Savanna","",["day","painted"],["nature","materials"],["91633d","dbc792","987129","645a53","af4c46"],33],["slate-garden","Slate Garden","",["day","painted"],["nature","clean"],["565a6f","e2dcd4","827346","808191","af4c46"],34],["pixel-timber","Pixel Timber","",["dark","pixel","painted"],["retro","materials"],["6b523a","474f4f","958860","7d7f8f","f06a7d"],35],["iron-forge","Iron Forge","",["dark","painted"],["materials"],["493631","27201f","796431","6e6661","e3446f"],36],["midnight","Midnight","",["dark","painted"],["neon","materials"],["252f42","0f131e","705f31","545a65","c33945"],37],["bog","Bog","",["dark","painted"],["nature"],["4a5d29","132123","756930","62655d","f06a7d"],38],["old-ruins","Old Ruins","",["day","pixel","painted"],["materials"],["a8a38d","d7d1bc","7d704a","7d7f8f","af4c46"],39],["bank-lines","Bank Lines","",["dark","flat"],["precision"],["46507a","191e31","e9bd35","e6e7e9","ee626d"],40],["bright-room","Bright Room","",["day","flat"],["precision"],["000000","fcfcfc","8a5f08","1a1a1a","a10b23"],41],["clear-teams","Clear Teams","",["dark","flat"],["precision"],["55555f","1e1e22","eee697","e7e7e8","ea8962"],42],["exact-dark","Exact Dark","",["dark","flat"],["precision"],["465062","1a1d23","e9bd35","e7e7e8","ea5d66"],43],["exact-light","Exact Light","",["day","flat"],["precision"],["8d96a3","e5e7eb","a6770a","191919","b32737"],44],["exact-plain","Exact Plain","",["dark","flat"],["precision"],["566072","20242c","e9bd35","e8e8e9","ed666e"],45],["half-dots","Half Dots","",["dark","flat"],["precision"],["3f5358","151a1e","e9bd35","e6e7e7","ea5d66"],46],["late-night","Late Night","",["dark","flat"],["precision"],["25221e","0e0c0b","a08333","bab1a0","b04f52"],47],["outlines","Outlines","",["dark","flat"],["precision"],["08090b","111317","e9bc35","ffffff","ff5560"],48],["thick-marks","Thick Marks","",["dark","flat"],["precision"],["4a5569","1c1f25","eac038","dedfe0","f3757d"],49],["touch-shapes","Touch Shapes","",["dark","flat"],["precision"],["6b7586","262a31","caa639","cacbcc","e14a54"],50],["_classic","Classic","LuckySpammer",["day","painted"],["classic"],["787878","d0d0d0","b87d18","444444","c41919"],-1],["_plumb","Plumb","SuperTed",["day","flat"],["classic","clean"],["5c6566","bcc2c6","f0bb25","3e4546","dc4737"],-1],["_pastelpro","PastelPro","SuperTed",["day","flat"],["classic","clean","cute"],["989796","e4e4e4","f0c49d","777777","c6002b"],-1],["_musclescupog","Muscle's Cup OG","MuscleCups",["day","flat"],["classic","clean"],["4f4e55","e6e7e8","f5e58f","171618","b3413b"],-1],["_musclescupgradients","Muscle's Cup Gradients","MuscleCups",["day","flat"],["classic","clean"],["4f4e55","e1e1e5","e3d8bc","171618","b25647"],-1],["_flat","Flat","why",["day","flat"],["classic","clean"],["525252","e4e4e4","ffc016","292929","d83e3e"],-1],["_element","Element+","MagicPigeon",["day","flat"],["classic","clean"],["707070","cbcbcb","3f3f3f","393939","ce3131"],-1],["_mltplive","MLTP Live","Ron Spawnson",["day","painted"],["classic"],["565656","e1e0e4","e3d8bc","545454","eb5248"],-1],["_cmyk","CMYK","MagicPigeon",["day","flat"],["classic","clean"],["8a8a8a","e7e7e7","ffdb29","838382","cb0a0a"],-1],["_celeste","Celeste","MagicPigeon",["day","flat"],["classic","clean"],["414141","d9d9d9","ffff3b","737373","e41313"],-1],["_sniperpack","Sniper Pack","DOKE",["day","flat"],["classic","clean","precision"],["272727","d0d0d0","bcc100","696969","e21414"],-1],["_isometric","Isometric","mtbkr24",["day","painted"],["classic"],["565656","d3d3d4","e0cdb2","838382","eb5248"],-1],["_corallight","Coral Light","MagicPigeon",["day","painted"],["classic"],["555555","a6a6a6","ddad0a","1d1d1d","d71616"],-1],["_plique","Plique","Despair",["day","painted"],["classic"],["56565a","bbbbbb","7e7c65","747473","8f0000"],-1],["_starlight","Starlight","MagicPigeon",["dark","flat","neon"],["classic","neon"],["4c4c4c","444444","b6fc00","577400","dcdcdc"],-1],["_sparkle","Sparkle","MagicPigeon",["dark","flat"],["classic","neon"],["212121","272727","9b9400","7e7e7e","ea2626"],-1],["_mtbad","MTBad","mtbkr24",["day","flat"],["classic","clean"],["585b6d","afb4c5","f3c680","757681","da1f24"],-1],["_sketch","Sketch+","MagicPigeon",["day","painted"],["classic"],["adadad","d6d6d7","857619","2d2d2d","9b1120"],-1],["_crystal","Crystal","MagicPigeon",["day","flat"],["classic","clean"],["b2b2b2","e7e7e7","e8c234","9a9a9a","e13c3c"],-1],["_electric","Electric","Bug",["dark","flat","neon"],["classic","precision","neon"],["333333","37383d","fff94e","dcddde","c357aa"],-1],["_flatbug","Flat (Bug)","Bug",["day","flat"],["classic","clean","cute"],["d1d3d4","fefefe","e3d925","595959","ec008c"],-1],["_camspplight","CamsPP Light","Cam",["day","flat"],["classic","precision"],["3e3e3e","d0d0d0","c8c98e","5c5c5c","d04747"],-1],["_coral","Coral","MagicPigeon",["dark","flat","neon"],["classic","precision","neon"],["000000","020202","fff180","7b7b7b","e41c1c"],-1],["_camsppold","CamsPP Old","Cam",["day","flat"],["classic"],["3c3c3c","c8c6cd","b8ba45","575659","7a0000"],-1],["_camsppdark","CamsPP Dark","Cam",["dark","painted"],["classic","precision","neon"],["787878","060606","a1a267","7f7f7f","e26565"],-1],["_sharp","Sharp","MagicPigeon",["day","flat"],["classic","clean"],["a7a7a7","d3d3d3","f3ba00","828282","f53f38"],-1],["_mural","Mural","DaEvil1",["day","painted"],["classic","materials"],["12202e","bfad9e","cc8600","47392c","761313"],-1],["_circlejerk","Circlejerk","Bizkut and Ion",["day","painted"],["classic","food"],["797489","b7b7b7","7f6c2c","1c0707","981e1e"],-1],["_supreme","Supreme","bicycle",["day","painted"],["classic","neon"],["600096","c5c6d9","f3ba00","3e4546","dc4737"],-1],["_terminalpx","TerminalPX","pooppants",["dark","flat"],["classic","clean","neon"],["666666","262626","5e5235","808080","fa2424"],-1],["_bold","Bold","MagicPigeon",["day","flat"],["classic","clean"],["3e3e3e","e0e0e0","fffc39","087608","9e1313"],-1],["_maxima","Maxima","MagicPigeon",["day","flat"],["classic","clean"],["56565a","c8c7c4","91d033","145a2b","d82931"],-1],["_mumbo","Mumbo","MagicPigeon",["day","flat"],["classic","clean","food"],["ababab","d7d7d7","16e751","737373","efa500"],-1],["_24k","24K","MagicPigeon",["day","flat"],["classic","clean"],["6c6c6d","c7c4cb","f3ba00","2c2c2c","e51c1c"],-1],["_turbo","Turbo","Ooops",["day","painted"],["classic","materials"],["5a5c62","9eabaf","71a96e","2c292a","cb2310"],-1],["_nom","nom","anom",["dark","flat"],["classic","clean","neon"],["161616","212121","f7e836","cccccc","d64a5c"],-1],["_precisiondark","Precision Dark","Peach Fuzz",["dark","flat","neon"],["classic","precision","neon"],["0d1017","1c1c1c","fefabe","7b5f60","e18798"],-1],["_chip","Chip","anom",["day","flat"],["classic","clean"],["202020","afafaf","cdb117","cccccc","df6666"],-1],["_wave","Wave","Waterwheel",["dark","painted","neon"],["classic","neon"],["231550","0d0434","d7c40c","9d9d9d","fd4e6a"],-1],["_bowling","Bowling","_Coffee_",["day","painted"],["classic","materials","food"],["260808","b7b7b8","f7ed0b","0a0a0b","cb3935"],-1],["_xmas","Xmas","jazzz",["day","painted"],["classic","nature","food"],["51573d","b2b2b2","9f8a01","1c1c1c","d78e89"],-1],["_yinyang","Yin & Yang","_Coffee_",["day","painted"],["classic"],["3a3a3a","cccdcd","f7ec00","0f1010","c23d3a"],-1],["_twine","Twine","Flaccid Trip",["dark","flat","neon"],["classic","precision","neon"],["000000","1a1a1a","b256d1","86d29b","dc5454"],-1],["_supremeshine","Supreme Shine","Flaccid Trip",["dark","flat","neon"],["classic","neon"],["100614","505161","b256d1","30b064","e0675b"],-1],["_ancientgems","Ancient Gems","Flaccid Trip ft. jazzz",["day","painted"],["classic","materials"],["9a6740","d4b491","d5a811","645029","82231e"],-1],["_return","Return","Flaccid Trip",["dark","painted"],["classic","materials"],["c5c5c5","222222","b256d1","00bd3c","ff4032"],-1],["_spongepack","Spongepack","_Coffee_",["day","flat"],["classic","clean"],["161616","d0d0d0","f3c680","696969","912036"],-1],["_granata","Granata","_Coffee_",["day","painted"],["classic","materials"],["252525","c1c1c1","efe918","353535","945654"],-1],["_afloat","Afloat","Pingu",["day","painted"],["classic","nature"],["505050","85d6d6","f3ba00","052908","b23838"],-1],["_jello","Jello","MC Ride",["day","flat"],["classic","clean"],["3f3f3f","cecece","c2a729","616161","d62020"],-1],["_softpaint","Softpaint","Xcissors ft. anom",["day","painted"],["classic","clean","cute"],["6b6b6b","e4e4e4","ecc574","555555","da756e"],-1],["_briochedeluxe","Brioche Deluxe","Bumballbee and Brioche",["dark","flat","neon"],["classic","precision","neon"],["000000","090909","c0a64c","00b400","ff3232"],-1],["_briochelight","Brioche Light","Brioche",["day","flat"],["classic","precision"],["555555","a4a4a4","99995a","007400","250000"],-1],["_briocheextralight","Brioche Extra Light","Brioche",["day","flat"],["classic","clean"],["424242","d2d2d2","a4a027","8d8d8d","7b1515"],-1],["_funko","Funko","MC Ride",["day","flat"],["classic","clean"],["999999","e4e4e4","ebbe44","646464","d55555"],-1],["_tagpronextclassic","TagPro Next Classic","KoalaBeast, MagicPigeon, Ronding",["day","flat"],["classic"],["9a9a9a","e5e6e4","baae8e","625f65","e35d43"],-1],["_blacklight","Blacklight","MC Ride",["dark","flat"],["classic","neon"],["3f3f3f","212121","a756c3","7d8a8c","bd4138"],-1],["_purple","Purple","SuperTed & mc ride",["day","flat"],["classic","clean","cute"],["606a6b","bcc2c6","c4bfa0","3e4546","9f81ed"],-1],["_grace","Grace","Moosen",["day","painted"],["classic"],["7a8483","e5e6e6","e6ab0b","010101","ec4c31"],-1],["_classique","Classique","LuckySpammer & bash#",["day","painted"],["classic"],["787878","d0d0d0","88772d","616162","c02121"],-1]]};
+/* >>> shared */
+/* the pieces of a mix, in the order of the names in its link. cells: column and row in tiles.png. The order never changes, or old links break */
+const PARTS = [
+  { k: 'walls', name: 'Walls' },
+  { k: 'floor', name: 'Floor', cells: [[13, 4]] },
+  { k: 'team', name: 'Team tiles', cells: [[14, 4], [15, 4], [13, 5], [14, 5], [15, 5]] },
+  { k: 'gates', name: 'Gates', cells: [[12, 3], [13, 3], [14, 3], [15, 3]] },
+  { k: 'button', name: 'Buttons', cells: [[13, 6]] },
+  { k: 'bomb', name: 'Bombs', cells: [[12, 1], [12, 2]] },
+  { k: 'spike', name: 'Spikes', cells: [[12, 0], [13, 0]] },
+  { k: 'power', name: 'Power-ups', cells: [[12, 4], [12, 5], [12, 6], [12, 7], [12, 8]] },
+  { k: 'flags', name: 'Flags', cells: [[13, 1], [14, 1], [15, 1], [13, 2], [14, 2], [15, 2], [14, 6], [15, 6], [14, 7], [15, 7], [14, 8], [15, 8]] },
+  { k: 'balls', name: 'Balls', cells: [[14, 0], [15, 0], [12, 9], [13, 9], [12, 10], [13, 10]] },
+  { k: 'pads', name: 'Boosts', files: ['speedpad', 'speedpadred', 'speedpadblue'] },
+  { k: 'portals', name: 'Portals', files: ['portal', 'portalred', 'portalblue', 'gravitywell'] },
+  { k: 'splats', name: 'Splats', files: ['splats'] },
+];
+const IN_TILES = 10; /* the first ten lie in the tiles picture */
+/* packs by other makers stay where they are: in their public repository, at one fixed state. Their names begin with _ in a link */
+const THEIRS = 'https://raw.githubusercontent.com/TagPro-gg/tagpro-texture-packs/0ceb185cf4e2f404982ae79c9743f97983762ac4/';
+/* only these of them have a gravity well; the others get the first one */
+const WELLS = ['classic', 'briochedeluxe', 'celeste', 'flat', 'grace', 'sniperpack', 'sparkle', 'turbo'];
+const pictureAt = (base, id, file) => (id[0] !== '_' ? `${base}packs/${id}/${file}.png` : `${THEIRS}${file === 'gravitywell' && !WELLS.includes(id.slice(1)) ? 'classic' : id.slice(1)}/${file}.png`);
+/* a mix as text: a pack for each piece. One pack for all is written once */
+const mixText = (ids) => (ids.every((id) => id === ids[0]) ? ids[0] : ids.join('.'));
+function readMix(text, many = PARTS.length) {
+  const ids = String(text).split('.'); if (ids.length === 1) while (ids.length < many) ids.push(ids[0]);
+  return ids.length === many && ids.every((id) => /^_?[a-z0-9][a-z0-9-]{1,39}$/.test(id)) ? ids : null;
+}
+/* the nine addresses of a mix. A tiles picture out of several packs has no address of its own: it gets the address of the walls' pack with the
+   mix behind the #. The script lays it together when a game opens; without the script the game shows the walls' pack */
+function mixAddresses(base, ids) {
+  const tiles = ids.slice(0, IN_TILES), at = { tiles: pictureAt(base, ids[0], 'tiles') + (tiles.every((id) => id === ids[0]) ? '' : `#mix=${tiles.join('.')}`) };
+  PARTS.slice(IN_TILES).forEach((p, i) => p.files.forEach((f) => { at[f] = pictureAt(base, ids[IN_TILES + i], f); }));
+  return ['tiles', 'speedpad', 'speedpadred', 'speedpadblue', 'portal', 'portalred', 'portalblue', 'splats', 'gravitywell'].map((f) => at[f]);
+}
+/* wall pieces with an open half: column, row, corner of the tile and shape, in base 36. Some packs paint their own floor there and behind their gates */
+const SLOPES = 'mg01 ak09 dk17 1g13 3d29 dh21 ah33 kd37 ce09 be17 9b29 9c13 b521 c533 eb37 ec01 gh37 8a09 4001 hg17 6g09 j013 7h29 fa17 fd21 ji13 df29 ij33 5j21 af37 8d33 4i01 mj37 lk17 cg01 bg13 1j29 2k09 nh21 ni17 gd33 fe13 bl29 cl37 7d21 8e01 0h33 0i09 kl37 hc13 3l29 6c01 9f21 8809 ef33 f817'.split(' ').map((s) => [...s].map((c) => parseInt(c, 36)));
+const paper = (w, h) => { const c = Object.assign(document.createElement('canvas'), { width: w, height: h }); return [c, c.getContext('2d', { willReadFrequently: true })]; };
+/* a tiles picture with the pack's own floor taken out of those places, so that another floor shows there without a seam */
+function withoutFloor(picture) {
+  const [c, g] = paper(640, 440); g.drawImage(picture, 0, 0); const im = g.getImageData(0, 0, 640, 440), a = im.data, gone = [];
+  const check = (x, y, u, v) => { const i = (y * 640 + x) * 4, f = ((160 + v) * 640 + 520 + u) * 4; if (a[i + 3] > 250 && a[f + 3] > 250 && [0, 1, 2].every((n) => Math.abs(a[i + n] - a[f + n]) <= 14)) gone.push(i + 3); };
+  for (const [q, r, k, shape] of SLOPES) for (let y = 0; y < 20; y++) for (let x = 0; x < 20; x++) {
+    const u = x + (k === 1 || k === 2 ? 20 : 0), v = y + (k > 1 ? 20 : 0), s = u + v + 1;
+    if (shape === 7 ? s > 40 : shape === 3 ? s < 40 : shape === 9 ? v > u : u > v) check(q * 20 + x, r * 20 + y, u, v);
+  }
+  for (let n = 0; n < 4; n++) for (let y = 0; y < 40; y++) for (let x = 0; x < 40; x++) check(480 + n * 40 + x, 120 + y, x, y);
+  /* a few packs paint their floor round a bomb or a button: there it goes away from the edge inwards, up to the piece itself */
+  for (const { k, cells } of PARTS) if (['button', 'bomb', 'spike', 'power', 'flags'].includes(k)) for (const [c, r] of cells) {
+    const alpha = (x, y) => a[((r * 40 + y) * 640 + c * 40 + x) * 4 + 3]; if (![[0, 0], [39, 0], [0, 39], [39, 39]].every(([x, y]) => alpha(x, y) > 250)) continue;
+    const next = [], met = new Set(); for (let n = 0; n < 40; n++) next.push([n, 0], [n, 39], [0, n], [39, n]);
+    while (next.length) {
+      const [x, y] = next.pop(); if (x < 0 || y < 0 || x > 39 || y > 39 || met.has(y * 40 + x)) continue; met.add(y * 40 + x);
+      const many = gone.length; check(c * 40 + x, r * 40 + y, x, y); if (gone.length > many) next.push([x + 1, y], [x - 1, y], [x, y + 1], [x, y - 1]);
+    }
+  }
+  for (const i of gone) a[i] = 0;
+  g.putImageData(im, 0, 0); return c;
+}
+/* pictures: the tiles pictures of the ten packs, in the order of PARTS */
+function layTiles(pictures) {
+  const [c, g] = paper(640, 440), floor = pictures[1], done = new Map();
+  const clean = (p) => { if (!done.has(p)) done.set(p, withoutFloor(p)); return done.get(p); };
+  PARTS.slice(0, IN_TILES).forEach((p, i) => {
+    const from = ['floor', 'team', 'balls'].includes(p.k) ? pictures[i] : clean(pictures[i]);
+    if (i === 0) g.drawImage(from, 0, 0, 480, 440, 0, 0, 480, 440);
+    else for (const [x, y] of p.cells) {
+      if (p.k === 'gates') g.drawImage(floor, 520, 160, 40, 40, x * 40, y * 40, 40, 40);
+      g.drawImage(from, x * 40, y * 40, 40, 40, x * 40, y * 40, 40, 40);
+    }
+  });
+  return c;
+}
+/* a picture another page may read */
+const getPicture = (src) => new Promise((ok, no) => { const i = new Image(); i.crossOrigin = 'anonymous'; i.referrerPolicy = 'no-referrer'; i.onload = () => ok(i); i.onerror = () => no(new Error(src)); i.src = src; });
+/* "Surprise me": a floor, then walls and pieces whose colors suit it and can be told from it. Every pack has id, tags and tones */
+const rgb = (h) => [0, 2, 4].map((i) => parseInt(h.slice(i, i + 2), 16)), bright = ([r, b, c]) => 0.21 * r + 0.72 * b + 0.07 * c;
+function hue([r, q, b]) { const hi = Math.max(r, q, b), d = hi - Math.min(r, q, b); return { much: hi ? d / hi : 0, h: !d ? 0 : 60 * (hi === r ? ((q - b) / d + 6) % 6 : hi === q ? (b - r) / d + 2 : (r - q) / d + 4) }; }
+/* 0: the colors suit each other; near 1: they do not. Gray suits all; else neighbors and opposites on the color wheel */
+function clash(a, b) { const p = hue(a), q = hue(b); if (p.much < 0.14 || q.much < 0.14) return 0.12; const d = Math.abs(((p.h - q.h + 540) % 360) - 180); return Math.min(d / 60, Math.abs(d - 180) / 40, 1); }
+const far = (a, b) => Math.hypot(...a.map((v, i) => v - b[i]));
+/* their boosts or portals bring a piece of their own floor along, so they are only taken by hand */
+const OWN_FLOOR = ['_musclescupgradients', '_mltplive', '_isometric', '_briochelight', '_purple'];
+function surpriseMix(packs, pool) {
+  const some = (list) => list[Math.floor(Math.random() * list.length)], tone = (p, i) => rgb(p.tones[i]), kind = (p) => (p.tags.includes('neon') ? 'neon' : p.tags.includes('painted') ? 'painted' : 'flat');
+  const best = (score, not = []) => { const free = pool.filter((p) => !not.includes(p)), l = (free.length ? free : pool).map((p) => [score(p), p]).sort((a, b) => a[0] - b[0]); return some(l.slice(0, Math.min(9, Math.ceil(l.length / 3))))[1]; };
+  const floor = some(pool), f = tone(floor, 1), style = (p) => (kind(p) === kind(floor) ? 0 : 0.35);
+  const dark = bright(f) < 115, apart = (c, need) => Math.max(0, need - far(c, f)) / 25;
+  const walls = best((p) => clash(tone(p, 0), f) + Math.max(0, 38 - Math.abs(bright(tone(p, 0)) - bright(f))) / 12 + style(p) + Math.random() * 0.5, [floor]);
+  const small = best((p) => clash(tone(p, 2), f) * 0.4 + apart(tone(p, 2), 90) + apart(tone(p, 3), 70) + style(p) + (p.tags.includes('dark') === dark ? 0 : 0.3) + Math.random() * 0.6, [floor, walls, ...packs.filter((p) => OWN_FLOOR.includes(p.id))]);
+  const team = best((p) => apart(tone(p, 4), 110) + style(p) + (p.tags.includes('dark') === dark ? 0 : 0.4) + Math.random() * 0.8, [floor, walls, small]);
+  /* team tiles and gates stay with the floor: they are painted on it */
+  const from = { walls, floor, team: floor, gates: floor, button: small, bomb: small, spike: small, power: small, pads: small, portals: small, flags: team, balls: team, splats: team };
+  return PARTS.map((p) => from[p.k].id);
+}
+/* <<< shared */
 
+  /* the small map every pack is shown on: sheet, corner, size and place of each piece, in base 36 */
+  const SCENE = `0,eg,4g,14,14,14 0,eg,4g,14,28,14 0,eg,4g,14,3c,14 0,eg,4g,14,4g,14 0,eg,4g,14,5k,14 0,eg,4g,14,6o,14 0,eg,4g,14,a0,14 0,eg,4g,14,b4,14
+0,eg,4g,14,c8,14 0,eg,4g,14,dc,14 0,eg,4g,14,eg,14 0,eg,4g,14,fk,14 0,eg,4g,14,14,28 0,eg,4g,14,28,28 0,eg,4g,14,3c,28 0,eg,4g,14,4g,28
+0,eg,4g,14,5k,28 0,eg,4g,14,6o,28 0,eg,4g,14,7s,28 0,eg,4g,14,8w,28 0,eg,4g,14,a0,28 0,eg,4g,14,b4,28 0,eg,4g,14,c8,28 0,eg,4g,14,dc,28
+0,eg,4g,14,eg,28 0,eg,4g,14,fk,28 0,eg,4g,14,14,3c 0,eg,4g,14,28,3c 0,eg,4g,14,3c,3c 0,eg,4g,14,4g,3c 0,eg,4g,14,5k,3c 0,eg,4g,14,6o,3c
+0,eg,4g,14,7s,3c 0,eg,4g,14,8w,3c 0,eg,4g,14,a0,3c 0,eg,4g,14,b4,3c 0,eg,4g,14,c8,3c 0,eg,4g,14,dc,3c 0,eg,4g,14,eg,3c 0,eg,4g,14,fk,3c
+0,eg,4g,14,14,4g 0,eg,4g,14,28,4g 0,dc,0,14,28,4g 0,eg,4g,14,3c,4g 0,eg,4g,14,4g,4g 0,eg,4g,14,5k,4g 0,eg,4g,14,7s,4g 0,eg,4g,14,8w,4g
+0,eg,4g,14,a0,4g 0,eg,4g,14,b4,4g 0,eg,4g,14,c8,4g 0,eg,4g,14,eg,4g 0,eg,4g,14,fk,4g 0,eg,4g,14,14,5k 0,eg,4g,14,28,5k 0,eg,4g,14,3c,5k
+0,eg,4g,14,4g,5k 0,eg,4g,14,5k,5k 0,eg,4g,14,6o,5k 0,eg,4g,14,7s,5k 0,eg,4g,14,8w,5k 0,eg,4g,14,a0,5k 0,eg,4g,14,b4,5k 0,eg,4g,14,c8,5k
+0,eg,4g,14,dc,5k 0,eg,4g,14,eg,5k 0,eg,4g,14,14,6o 0,eg,4g,14,28,6o 0,eg,4g,14,3c,6o 0,eg,4g,14,4g,6o 0,eg,4g,14,5k,6o 0,eg,4g,14,6o,6o
+0,fk,4g,14,7s,6o 0,fk,4g,14,8w,6o 0,eg,4g,14,a0,6o 0,eg,4g,14,b4,6o 0,dc,0,14,b4,6o 0,eg,4g,14,c8,6o 0,eg,4g,14,dc,6o 0,eg,4g,14,eg,6o
+0,eg,4g,14,fk,6o 0,eg,4g,14,28,7s 0,eg,4g,14,3c,7s 0,eg,4g,14,4g,7s 0,eg,4g,14,5k,7s 0,eg,4g,14,6o,7s 0,fk,4g,14,7s,7s 0,fk,4g,14,8w,7s
+0,eg,4g,14,a0,7s 0,eg,4g,14,b4,7s 0,go,4g,14,c8,7s 0,go,4g,14,dc,7s 0,eg,4g,14,eg,7s 0,eg,4g,14,fk,7s 0,eg,4g,14,14,8w 0,eg,4g,14,28,8w
+0,eg,4g,14,3c,8w 0,eg,4g,14,4g,8w 0,eg,4g,14,5k,8w 0,eg,4g,14,6o,8w 0,eg,4g,14,7s,8w 0,eg,4g,14,a0,8w 0,eg,4g,14,b4,8w 0,go,4g,14,dc,8w
+0,eg,4g,14,eg,8w 0,eg,4g,14,fk,8w 0,0,7s,k,0,0 0,64,5k,k,k,0 0,64,64,k,k,k 0,0,64,k,0,k 0,6o,5k,k,14,0 0,64,5k,k,1o,0 0,9g,8c,k,1o,k 0,6o,64,k,14,k
+0,6o,5k,k,28,0 0,64,5k,k,2s,0 0,9g,bo,k,2s,k 0,a0,8c,k,28,k 0,6o,5k,k,3c,0 0,64,5k,k,3w,0 0,9g,bo,k,3w,k 0,a0,bo,k,3c,k 0,6o,5k,k,4g,0 0,64,5k,k,50,0
+0,9g,bo,k,50,k 0,a0,bo,k,4g,k 0,6o,5k,k,5k,0 0,64,5k,k,64,0 0,2s,8c,k,64,k 0,a0,bo,k,5k,k 0,6o,5k,k,6o,0 0,cs,7s,k,78,0 0,8c,ak,k,78,k 0,3c,8c,k,6o,k
+0,0,7s,k,a0,0 0,64,5k,k,ak,0 0,9g,8c,k,ak,k 0,4g,ak,k,a0,k 0,6o,5k,k,b4,0 0,64,5k,k,bo,0 0,9g,bo,k,bo,k 0,a0,8c,k,b4,k 0,6o,5k,k,c8,0 0,64,5k,k,cs,0
+0,9g,bo,k,cs,k 0,a0,bo,k,c8,k 0,6o,5k,k,dc,0 0,64,5k,k,dw,0 0,9g,bo,k,dw,k 0,a0,bo,k,dc,k 0,6o,5k,k,eg,0 0,64,5k,k,f0,0 0,2s,8c,k,f0,k 0,a0,bo,k,eg,k
+0,6o,5k,k,fk,0 0,64,5k,k,g4,0 0,64,64,k,g4,k 0,3c,8c,k,fk,k 0,6o,5k,k,go,0 0,cs,7s,k,h8,0 0,cs,64,k,h8,k 0,6o,64,k,go,k 0,0,5k,k,0,14 0,64,6o,k,k,14
+0,8c,9g,k,k,1o 0,0,64,k,0,1o 0,6o,b4,k,14,14 0,9g,8w,k,1o,14 0,8w,9g,k,14,1o 0,3c,8w,k,6o,14 0,ak,4g,k,78,14 0,1o,bo,k,78,1o 0,8w,b4,k,7s,14
+0,64,5k,k,8c,14 0,9g,bo,k,8c,1o 0,28,bo,k,7s,1o 0,6o,5k,k,8w,14 0,3w,b4,k,9g,14 0,ak,bo,k,9g,1o 0,a0,bo,k,8w,1o 0,28,4g,k,a0,14 0,9g,8w,k,ak,14
+0,b4,bo,k,a0,1o 0,3c,8w,k,fk,14 0,64,b4,k,g4,14 0,3w,9g,k,g4,1o 0,6o,6o,k,go,14 0,cs,5k,k,h8,14 0,cs,64,k,h8,1o 0,4g,9g,k,go,1o 0,0,5k,k,0,28
+0,8c,a0,k,k,28 0,cs,64,k,k,2s 0,0,64,k,0,2s 0,4g,a0,k,go,28 0,cs,5k,k,h8,28 0,cs,64,k,h8,2s 0,0,64,k,go,2s 0,0,5k,k,0,3c 0,cs,5k,k,k,3c 0,cs,64,k,k,3w
+0,0,64,k,0,3w 0,64,8w,k,78,3c 0,64,9g,k,78,3w 0,8w,78,k,6o,3w 0,6o,8w,k,7s,3c 0,cs,9g,k,8c,3w 0,6o,9g,k,7s,3w 0,4g,5k,k,b4,3c 0,8c,14,k,bo,3c
+0,k,ak,k,bo,3w 0,3c,6o,k,c8,3c 0,2s,ak,k,cs,3w 0,14,50,k,c8,3w 0,0,5k,k,go,3c 0,cs,5k,k,h8,3c 0,cs,64,k,h8,3w 0,0,64,k,go,3w 0,0,5k,k,0,4g
+0,cs,5k,k,k,4g 0,cs,64,k,k,50 0,0,64,k,0,50 0,8c,7s,k,64,4g 0,3w,k,k,64,50 0,8w,78,k,5k,50 0,8w,7s,k,6o,4g 0,64,6o,k,78,4g 0,ak,bo,k,78,50
+0,a0,8c,k,6o,50 0,6o,b4,k,7s,4g 0,cs,a0,k,8c,4g 0,b4,bo,k,7s,50 0,14,b4,k,c8,4g 0,1o,5k,k,cs,4g 0,1o,bo,k,cs,50 0,3c,b4,k,dc,4g 0,cs,7s,k,dw,4g
+0,cs,8c,k,dw,50 0,28,bo,k,dc,50 0,0,5k,k,go,4g 0,cs,5k,k,h8,4g 0,cs,64,k,h8,50 0,4g,ak,k,go,50 0,0,5k,k,0,5k 0,cs,5k,k,k,5k 0,1o,9g,k,k,64
+0,0,64,k,0,64 0,8c,7s,k,50,5k 0,3w,1o,k,50,64 0,4g,78,k,4g,64 0,a0,3c,k,5k,5k 0,9g,8w,k,64,5k 0,b4,bo,k,5k,64 0,0,7s,k,fk,5k 0,3w,b4,k,g4,5k
+0,64,64,k,g4,64 0,4g,3w,k,fk,64 0,4g,b4,k,go,5k 0,cs,5k,k,h8,5k 0,cs,64,k,h8,64 0,6o,64,k,go,64 0,0,5k,k,0,6o 0,1o,a0,k,k,6o 0,64,64,k,k,78
+0,0,64,k,0,78 0,28,a0,k,14,6o 0,50,8c,k,1o,78 0,6o,9g,k,14,78 0,4g,4g,k,fk,6o 0,64,b4,k,g4,6o 0,3w,9g,k,g4,78 0,6o,6o,k,go,6o 0,cs,5k,k,h8,6o
+0,cs,64,k,h8,78 0,4g,9g,k,go,78 0,0,5k,k,0,7s 0,64,6o,k,k,7s 0,bo,8c,k,k,8c 0,0,64,k,0,8c 0,6o,6o,k,14,7s 0,50,8w,k,1o,7s 0,cs,8c,k,1o,8c
+0,c8,8c,k,14,8c 0,4g,a0,k,go,7s 0,cs,5k,k,h8,7s 0,cs,64,k,h8,8c 0,b4,9g,k,go,8c 0,0,5k,k,0,8w 0,bo,8w,k,k,8w 0,64,64,k,k,9g 0,0,64,k,0,9g
+0,c8,8w,k,14,8w 0,2s,ak,k,1o,9g 0,6o,9g,k,14,9g 0,9g,6o,k,8c,8w 0,64,9g,k,8c,9g 0,a0,ak,k,7s,9g 0,a0,6o,k,8w,8w 0,cs,7s,k,9g,8w 0,8c,ak,k,9g,9g
+0,6o,64,k,8w,9g 0,0,7s,k,c8,8w 0,cs,7s,k,cs,8w 0,8c,ak,k,cs,9g 0,4g,ak,k,c8,9g 0,ak,a0,k,g4,8w 0,64,9g,k,g4,9g 0,a0,ak,k,fk,9g 0,b4,a0,k,go,8w
+0,cs,5k,k,h8,8w 0,cs,64,k,h8,9g 0,6o,64,k,go,9g 0,0,5k,k,0,a0 0,64,6o,k,k,a0 0,9g,bo,k,k,ak 0,0,8c,k,0,ak 0,6o,6o,k,14,a0 0,2s,b4,k,1o,a0
+0,9g,bo,k,1o,ak 0,a0,bo,k,14,ak 0,3c,b4,k,28,a0 0,64,5k,k,2s,a0 0,9g,bo,k,2s,ak 0,a0,bo,k,28,ak 0,6o,5k,k,3c,a0 0,64,5k,k,3w,a0 0,9g,bo,k,3w,ak
+0,a0,bo,k,3c,ak 0,6o,5k,k,4g,a0 0,64,5k,k,50,a0 0,9g,bo,k,50,ak 0,a0,bo,k,4g,ak 0,6o,5k,k,5k,a0 0,64,5k,k,64,a0 0,9g,bo,k,64,ak 0,a0,bo,k,5k,ak
+0,6o,5k,k,6o,a0 0,9g,b4,k,78,a0 0,9g,bo,k,78,ak 0,a0,bo,k,6o,ak 0,a0,b4,k,7s,a0 0,64,6o,k,8c,a0 0,9g,bo,k,8c,ak 0,a0,bo,k,7s,ak 0,6o,6o,k,8w,a0
+0,8c,b4,k,9g,a0 0,9g,bo,k,9g,ak 0,a0,bo,k,8w,ak 0,8w,b4,k,a0,a0 0,64,5k,k,ak,a0 0,9g,bo,k,ak,ak 0,a0,bo,k,a0,ak 0,6o,5k,k,b4,a0 0,3w,b4,k,bo,a0
+0,9g,bo,k,bo,ak 0,a0,bo,k,b4,ak 0,4g,b4,k,c8,a0 0,8c,b4,k,cs,a0 0,9g,bo,k,cs,ak 0,a0,bo,k,c8,ak 0,8w,b4,k,dc,a0 0,64,5k,k,dw,a0 0,9g,bo,k,dw,ak
+0,a0,bo,k,dc,ak 0,6o,5k,k,eg,a0 0,9g,b4,k,f0,a0 0,9g,bo,k,f0,ak 0,a0,bo,k,eg,ak 0,a0,b4,k,fk,a0 0,64,6o,k,g4,a0 0,9g,bo,k,g4,ak 0,a0,bo,k,fk,ak
+0,6o,6o,k,go,a0 0,cs,5k,k,h8,a0 0,cs,8c,k,h8,ak 0,a0,bo,k,go,ak 7,3c,0,3c,8g,54 0,fk,14,14,3c,28 0,dc,4g,14,eg,28 1,0,0,14,fk,4g 0,dc,14,14,dc,6o
+4,0,0,14,4g,7s 2,0,0,14,3c,8w 0,eg,3c,14,a0,8w 0,fk,3c,14,b4,8w 0,go,14,14,eg,8w 0,fk,0,14,7o,54 0,go,0,14,dg,1k 0,fk,14,14,dt,o`.split(/\s+/);
+
+  /* ---------- what is kept: in the script's own store, the same for the gallery and the game ---------- */
+  const own = typeof GM_getValue === 'function' && typeof GM_setValue === 'function';
+  const get = (key, none) => { try { return own ? GM_getValue(key, none) : JSON.parse(localStorage.getItem(`flag-packs-${key}`)) ?? none; } catch { return none; } };
+  const put = (key, value) => { try { if (own) GM_setValue(key, value); else localStorage.setItem(`flag-packs-${key}`, JSON.stringify(value)); } catch { /* it lasts until the page closes */ } };
+  const words = (v, many = 60) => String(v ?? '').replace(/[\u0000-\u001f\u007f\u202a-\u202e\u2066-\u2069]/g, ' ').trim().slice(0, many), strings = (v) => (Array.isArray(v) ? v.filter((x) => typeof x === 'string') : []);
+  /* a list from outside is only ever read as names and colors */
+  function readList(l) {
+    if (!l || !Array.isArray(l.packs) || !Array.isArray(l.categories)) return null;
+    const packs = l.packs.slice(0, 2000).filter((p) => Array.isArray(p) && /^_?[a-z0-9][a-z0-9-]{1,39}$/.test(p[0]) && p[1]).map(([id, name, maker, tags, kinds, tones, row]) => ({ id, name: words(name), maker: words(maker), tags: strings(tags), in: strings(kinds), tones: strings(tones).filter((t) => /^[0-9a-f]{6}$/.test(t)), row: Number(row) })).filter((p) => p.tones.length === 5);
+    return packs.length ? { made: Number(l.made) || 0, packs, categories: l.categories.filter(Array.isArray).slice(0, 40).map(([id, name]) => [words(id), words(name)]) } : null;
+  }
+  const kept = readList(get('list', null)), first = readList(BUILT_IN), LIST = kept && kept.made > first.made ? kept : first, byId = new Map(LIST.packs.map((p) => [p.id, p]));
+  /* the newest list, once a day: new packs come without a new script */
+  function renewList(now = false) {
+    if (typeof GM_xmlhttpRequest !== 'function' || (!now && Date.now() - get('asked', 0) < 864e5)) return; put('asked', Date.now());
+    GM_xmlhttpRequest({ method: 'GET', url: `${BASE}list.json`, anonymous: true, timeout: 15000, onload: (a) => { try { const l = JSON.parse(a.responseText); if (a.status === 200 && readList(l)) put('list', l); } catch { /* the old one stays */ } } });
+  }
+  const whole = (ids) => ids.every((id) => id === ids[0]), titleOf = (ids) => (whole(ids) ? byId.get(ids[0])?.name ?? 'A pack' : 'Your mix');
+  const getOn = () => { const t = get('on', ''); return t ? readMix(t) : null; }, setOn = (ids) => put('on', ids ? mixText(ids) : '');
+  function getLiked() { const l = get('liked', null); return { sent: !!l, packs: strings(l?.packs).filter((id) => readMix(id) && !id.includes('.')).slice(0, 2000), mixes: strings(l?.mixes).filter((m) => m.includes('.') && readMix(m)).slice(0, 500) }; }
+  const onChange = (then) => { if (typeof GM_addValueChangeListener === 'function') for (const key of ['on', 'liked']) GM_addValueChangeListener(key, () => then()); };
+
+  /* ---------- in the gallery: the page asks, the script keeps ---------- */
+  function inGallery() {
+    const tell = () => { const on = getOn(); window.postMessage({ flagPacks: 'script', state: JSON.stringify({ version: '1.3.0', on: on ? mixText(on) : '', liked: getLiked() }) }, location.origin); };
+    window.addEventListener('message', (e) => {
+      if (e.origin !== location.origin || e.data?.flagPacks !== 'page') return; const { ask, value } = e.data;
+      if (ask === 'wear') { const ids = readMix(value); if (ids) setOn(ids); } else if (ask === 'back') setOn(null);
+      else if (ask === 'liked') { try { const l = JSON.parse(value); put('liked', { packs: strings(l.packs), mixes: strings(l.mixes) }); } catch { return; } } else if (ask !== 'state') return;
+      tell();
+    });
+    onChange(tell); renewList(true); document.documentElement.dataset.packScript = '1.3.0'; tell();
+  }
+  if (PAGES.some((page) => location.href.startsWith(page))) { inGallery(); return; }
+
+  /* ---------- in a game: the nine pictures, before the game reads them ---------- */
+  const NINE = ['tiles', 'speedpad', 'speedpadred', 'speedpadblue', 'portal', 'portalred', 'portalblue', 'splats', 'gravitywell'];
+  const once = new Map(), pictureOf = (src) => { if (!once.has(src)) { once.set(src, getPicture(src)); once.get(src).catch(() => once.delete(src)); } return once.get(src); };
+  async function tilesOf(ids) { const pics = await Promise.all(ids.slice(0, IN_TILES).map((id) => pictureOf(pictureAt(BASE, id, 'tiles')))); return pics.every((p) => p === pics[0]) ? pics[0] : layTiles(pics); }
+  function inGame() {
+    const on = getOn(), at = on && mixAddresses(BASE, on), met = new Set();
+    const inTime = (work) => Promise.race([work, new Promise((_, no) => { setTimeout(() => no(new Error('too slow')), 8000); })]);
+    const laid = async (ids) => { const sheet = await tilesOf(ids); return URL.createObjectURL(await new Promise((ok, no) => { sheet.toBlob((b) => (b ? ok(b) : no(new Error('no picture'))), 'image/png'); })); };
+    /* all nine or none: a game half in one look would be worse than none */
+    const ready = on && inTime(Promise.all([whole(on.slice(0, IN_TILES)) ? pictureOf(at[0]).then(() => at[0]) : laid(on), ...at.slice(1).map((src) => pictureOf(src).then(() => src))])); ready?.catch(() => {});
+    async function lay(img, src, work) {
+      /* without an address the game waits for the picture */
+      met.add(img); img.removeAttribute('src'); img.crossOrigin = 'anonymous';
+      try { img.src = await work; } catch { img.src = src.split('#mix=')[0]; }
+    }
+    const look = () => {
+      for (const img of document.querySelectorAll('#assets img')) {
+        if (met.has(img)) continue; const src = img.getAttribute('src') ?? '', name = [img.id, (img.dataset.original ?? '').split(/[?#]/)[0].split('/').pop().replace(/\.png$/, '')].map((n) => n.toLowerCase()), n = NINE.findIndex((f) => name.includes(f));
+        if (!src || n < 0) continue;
+        /* the game's own setting may hold a mix as well */
+        const own = src.includes('#mix=') ? readMix(src.split('#mix=')[1], IN_TILES) : null;
+        if (on) lay(img, src, ready.then((all) => all[n])); else if (own) lay(img, src, inTime(laid(own)));
+      }
+    };
+    const watch = new MutationObserver(look); watch.observe(document, { childList: true, subtree: true }); look();
+    document.addEventListener('DOMContentLoaded', () => { look(); watch.disconnect(); });
+  }
+
+  /* a pack on the small map */
+  async function sceneOf(canvas, ids) {
+    canvas.width = 640; canvas.height = 400; const at = mixAddresses(BASE, ids), pics = await Promise.all([tilesOf(ids), ...at.slice(1).map(pictureOf)]), g = canvas.getContext('2d');
+    g.fillStyle = '#0b0d12'; g.fillRect(0, 0, 640, 400);
+    for (const step of SCENE) { const [sheet, x, y, size, toX, toY] = step.split(',').map((n) => parseInt(n, 36)); g.drawImage(pics[sheet], x, y, size, size, toX, toY, size, size); }
+  }
+  /* one piece of a pack. HILL: a small hill of wall, column and row in tiles.png in steps of 20 pixels, then the place, in base 36 */
+  const HILL = 'hc12 bh13 ef03 ic22 5c32 bb33 cb23 6c42 9f53 ch43 eg04 bc14 hl15 0f05 cc24 bc34 hl35 il25 cc44 9g54 nf55 il45'.split(' ').map((q) => [...q].map((n) => parseInt(n, 36) * 20)), SPOTS = { floor: [520, 160], team: [560, 160], gates: [560, 120], button: [520, 240], bomb: [480, 40], spike: [480, 0], power: [480, 160], flags: [560, 40], balls: [560, 0] };
+  async function pieceOf(canvas, part, pack) {
+    canvas.width = canvas.height = 120; const g = canvas.getContext('2d'); g.fillStyle = pack.tags.includes('dark') ? '#2a2f36' : '#c9cdd2'; g.fillRect(0, 0, 120, 120); g.imageSmoothingQuality = 'high';
+    if (pack.row >= 0) { const s = await pictureOf(`${BASE}pieces/${part.k}.webp`); g.drawImage(s, 0, pack.row * 60, 60, 60, 0, 0, 120, 120); return; }
+    const s = await pictureOf(pictureAt(BASE, pack.id, part.files?.[0] ?? 'tiles'));
+    if (part.k === 'walls') { for (let n = 0; n < 9; n++) g.drawImage(s, 520, 160, 40, 40, (n % 3) * 40, Math.floor(n / 3) * 40, 40, 40); for (const [c, r, x, y] of HILL) g.drawImage(s, c, r, 20, 20, x, y, 20, 20); } else if (part.files) { const size = part.k === 'splats' ? 120 : 40; g.drawImage(s, 0, 0, size, size, 0, 0, 120, 120); } else g.drawImage(s, ...SPOTS[part.k], 40, 40, 0, 0, 120, 120);
+  }
+
+  /* ---------- in a game: the strip ---------- */
+  function gameStrip() {
+    const make = (to, tag, more = {}) => to.appendChild(Object.assign(document.createElement(tag), more));
+    const host = document.createElement('div'), root = host.attachShadow({ mode: 'open' }); host.id = 'flag-texture-packs';
+    make(root, 'style', { textContent: `
+      :host { all: initial; } [hidden] { display: none !important; } * { box-sizing: border-box; }
+      button, select, input { font: 600 15px/1.2 system-ui, sans-serif; min-height: 38px; padding: 6px 12px; border: 1px solid #44505a; border-radius: 9px; background: #28313a; color: #eef2f4; } button { cursor: pointer; } button:hover { background: #34404b; }
+      :focus-visible { outline: 3px solid #fff; outline-offset: 1px; }
+      .open { position: fixed; z-index: 2147482000; right: 10px; top: 50%; width: 44px; height: 44px; padding: 8px; opacity: .65; } .open:hover, .open:focus-visible { opacity: 1; } .open svg { display: block; width: 100%; height: 100%; }
+      .panel { position: fixed; z-index: 2147482001; left: 50%; bottom: 10px; transform: translateX(-50%); width: min(1180px, calc(100vw - 20px)); padding: 10px; border: 1px solid #44505a; border-radius: 14px; background: #0e1114f2; color: #eef2f4; font: 15px/1.35 system-ui, sans-serif; }
+      .row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; } .row + .strip { margin-top: 8px; } .say { flex: 1 1 200px; } .main { background: #f2b84b; border-color: #f2b84b; color: #1c1404; } .main:hover { background: #ffcb66; }
+      .strip { display: flex; gap: 8px; overflow-x: auto; padding: 3px 3px 8px; min-height: 124px; align-items: flex-start; }
+      .card { position: relative; flex: none; width: 152px; } .card.small { width: 104px; } .pick { display: block; width: 100%; padding: 5px; } .pick[aria-pressed=true] { border-color: #f2b84b; box-shadow: 0 0 0 1px #f2b84b; }
+      .pick img, .pick canvas { display: block; width: 100%; aspect-ratio: 8 / 5; border-radius: 5px; background: #12171b; } .small canvas { width: 60px; aspect-ratio: 1; margin: 0 auto; } .pick span { display: block; margin-top: 5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 14px; } .pick .by { margin: 0; color: #a9b4bc; font-weight: 400; min-height: 18px; }
+      .star { position: absolute; top: 9px; right: 9px; width: 34px; min-height: 34px; padding: 0; font-size: 20px; background: #0e1114d9; } .star[aria-pressed=true] { color: #f2b84b; } input[type=search] { width: 150px; }
+      @media (max-width: 600px) { .say { flex-basis: 100%; } select { flex: 1; min-width: 0; } }` });
+    const NS = 'http://www.w3.org/2000/svg', open = make(root, 'button', { className: 'open', type: 'button' }), svg = open.appendChild(document.createElementNS(NS, 'svg')); svg.setAttribute('viewBox', '0 0 24 24');
+    for (const [x, y, c] of [[1, 1, '#f2b84b'], [13, 1, '#e5484d'], [1, 13, '#3f8cff'], [13, 13, '#4e8f6a']]) { const q = svg.appendChild(document.createElementNS(NS, 'rect')); for (const [k, v] of Object.entries({ x, y, width: 10, height: 10, rx: 2, fill: c })) q.setAttribute(k, v); }
+    const panel = make(root, 'div', { className: 'panel', hidden: true }), top = make(panel, 'div', { className: 'row' }), strip = make(panel, 'div', { className: 'strip' }), foot = make(panel, 'div', { className: 'row' });
+    panel.setAttribute('role', 'dialog'); panel.setAttribute('aria-label', 'Texture packs');
+    const choice = (label, list) => { const s = make(top, 'select'); s.setAttribute('aria-label', label); for (const [value, textContent] of list) make(s, 'option', { value, textContent }); return s; };
+    const part = choice('What to change', [['all', 'Whole pack'], ...PARTS.map((p) => [p.k, p.name])]), kind = choice('Category', [['liked', 'Favorites'], ['all', 'All packs'], ...LIST.categories]);
+    const find = make(top, 'input', { type: 'search', placeholder: 'Pack or maker' }); find.setAttribute('aria-label', 'Find a pack or its maker');
+    const press = (to, textContent, onclick, className = '') => make(to, 'button', { type: 'button', textContent, className, onclick: (e) => { onclick(e); e.currentTarget?.blur(); } });
+    press(top, 'Surprise me', () => { const some = LIST.packs.filter((p) => getLiked().packs.includes(p.id)); wear(surpriseMix(LIST.packs, kind.value === 'liked' && some.length > 1 ? some : LIST.packs)); });
+    press(top, 'Back to mine', () => { setOn(null); show(); });
+    const love = press(top, '', () => { const on = getOn(); if (on) like(mixText(on)); }), say = make(foot, 'span', { className: 'say' }); say.setAttribute('role', 'status');
+    const key = press(foot, '', () => { waiting = true; key.textContent = 'Press the new key'; }), side = press(foot, '', () => { put('hidden', !get('hidden', false)); show(); });
+    make(foot, 'a', { href: BASE, target: '_blank', rel: 'noopener', textContent: 'Gallery', style: 'color:#f2b84b' }); press(foot, 'Close', () => toggle(false));
+    let waiting = false; const started = get('on', ''), theKey = () => { const k = get('key', null); return typeof k?.code === 'string' ? k : { code: 'Backslash', name: '\\' }; };
+    function like(text) { const l = getLiked(), box = text.includes('.') ? 'mixes' : 'packs'; l[box] = l[box].includes(text) ? l[box].filter((x) => x !== text) : [text, ...l[box]]; put('liked', { packs: l.packs, mixes: l.mixes }); show(); }
+    function wear(ids) { setOn(ids); show(); }
+    function choose(ids) { if (part.value === 'all') return wear(ids); const now = getOn() ?? PARTS.map(() => (byId.has('_classic') ? '_classic' : LIST.packs[0].id)); now[PARTS.findIndex((p) => p.k === part.value)] = ids[0]; return wear(now); }
+    /* pictures load only for cards in view */
+    const near = new IntersectionObserver((all) => all.forEach((e) => { if (e.isIntersecting) { near.unobserve(e.target); e.target.draw().catch(() => e.target.remove()); } }), { root: strip, rootMargin: '0px 200px' });
+    let drawn = '';
+    function card(ids, name, by) {
+      const small = part.value !== 'all', c = make(strip, 'div', { className: small ? 'card small' : 'card' }), b = make(c, 'button', { className: 'pick', type: 'button', title: by ? `${name} by ${by}` : name }), pack = byId.get(ids[0]), text = mixText(ids);
+      if (!small && whole(ids) && pack.row >= 0) { const i = make(b, 'img', { alt: '' }); c.draw = async () => { i.src = `${BASE}previews/${pack.id}.webp`; }; i.onerror = () => c.remove(); } else { const v = make(b, 'canvas'); c.draw = () => (small ? pieceOf(v, PARTS.find((p) => p.k === part.value), pack) : sceneOf(v, ids)); }
+      make(b, 'span', { textContent: name }); make(b, 'span', { className: 'by', textContent: by }); b.onclick = () => { choose(ids); b.blur(); }; c.ids = ids;
+      if (!small) { const s = make(c, 'button', { className: 'star', type: 'button', onclick: () => { like(text); s.blur(); } }); c.star = s; s.setAttribute('aria-label', `Favorite: ${name}`); } near.observe(c);
+    }
+    function show() {
+      const on = getOn(), liked = getLiked(), now = get('on', ''), n = PARTS.findIndex((p) => p.k === part.value), text = find.value.trim().toLowerCase();
+      const which = [part.value, kind.value, text, kind.value === 'liked' ? JSON.stringify(liked) : ''].join('|');
+      if (which !== drawn) {
+        drawn = which; near.disconnect(); strip.replaceChildren(); strip.scrollLeft = 0;
+        if (kind.value === 'liked' && n < 0 && !text) liked.mixes.forEach((m, i) => { const ids = readMix(m); if (ids.every((id) => byId.has(id))) card(ids, `Mix ${liked.mixes.length - i}`, ''); });
+        for (const p of LIST.packs) if ((kind.value === 'all' || (kind.value === 'liked' ? liked.packs.includes(p.id) : p.in.includes(kind.value))) && `${p.name} ${p.maker}`.toLowerCase().includes(text)) card(PARTS.map(() => p.id), p.name, p.maker);
+        if (!strip.children.length) make(strip, 'p', { textContent: kind.value === 'liked' && !text ? 'No favorites yet. Choose "All packs" and press a star.' : 'No pack fits.' });
+      }
+      for (const c of strip.children) if (c.ids) { const t = mixText(c.ids); c.firstChild.setAttribute('aria-pressed', String(n < 0 ? t === now : on?.[n] === c.ids[0])); if (c.star) { const yes = liked.packs.includes(t) || liked.mixes.includes(t); c.star.textContent = yes ? '\u2605' : '\u2606'; c.star.setAttribute('aria-pressed', String(yes)); } }
+      say.textContent = `${on ? `${titleOf(on)} is on.` : 'Your own textures of the game are on.'}${now === started ? '' : ' You see it from the next game.'}`;
+      love.hidden = !on; love.textContent = on && (liked.packs.includes(now) || liked.mixes.includes(now)) ? '\u2605 Favorite' : '\u2606 Favorite';
+      key.textContent = `Key: ${theKey().name}`; side.textContent = get('hidden', false) ? 'Show the button' : 'Hide the button'; open.hidden = get('hidden', false); open.title = `Texture packs (${theKey().name})`; open.setAttribute('aria-label', open.title);
+    }
+    function toggle(to = panel.hidden) { panel.hidden = !to; waiting = false; if (to) show(); else root.activeElement?.blur(); }
+    open.onclick = () => { toggle(); open.blur(); }; part.onchange = kind.onchange = (e) => { show(); e.target.blur(); }; find.oninput = show;
+    strip.addEventListener('wheel', (e) => { if (Math.abs(e.deltaY) > Math.abs(e.deltaX)) { e.preventDefault(); strip.scrollLeft += e.deltaY; } }, { passive: false });
+    const l = getLiked(); if (!l.packs.length && !l.mixes.length) kind.value = 'all';
+    /* what is typed into the search box is not for the game */
+    for (const type of ['keydown', 'keyup', 'keypress']) host.addEventListener(type, (e) => { if (root.activeElement?.tagName === 'INPUT') e.stopPropagation(); });
+    window.addEventListener('keydown', (e) => {
+      const typing = (root.activeElement ?? document.activeElement)?.matches?.('input, textarea, select, [contenteditable]');
+      if (waiting) { e.preventDefault(); e.stopImmediatePropagation(); if (['Shift', 'Control', 'Alt', 'Meta'].includes(e.key)) return; waiting = false; if (e.key !== 'Escape') put('key', { code: e.code, name: e.key === ' ' ? 'Space' : e.key.length === 1 ? e.key.toUpperCase() : e.key }); show(); return; }
+      if (e.key === 'Escape' && !panel.hidden) { toggle(false); return; }
+      if (e.code === theKey().code && !typing && !e.ctrlKey && !e.metaKey && !e.altKey && !e.repeat) { e.preventDefault(); e.stopImmediatePropagation(); toggle(); }
+    }, true);
+    onChange(() => { if (!panel.hidden) show(); });
+    const place = () => { document.body.append(host); show(); }; if (document.body) place(); else document.addEventListener('DOMContentLoaded', place);
+  }
+  if (/^\/game(\/|$)/.test(location.pathname)) { inGame(); gameStrip(); renewList(); return; }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', texturesPage); else texturesPage();
+
+  function texturesPage() {
+  renewList();
+  const PACKS = LIST.packs.filter((p) => p.id[0] !== '_').map((p) => [p.id, p.name]), THEIR_PACKS = LIST.packs.filter((p) => p.id[0] === '_').map((p) => [p.id, p.name]);
   /* the boxes of the game's page, and the picture that belongs into each */
   const BOXES = { tiles: 'tiles', speedpad: 'speedpad', speedpadRed: 'speedpadred', speedpadBlue: 'speedpadblue', portal: 'portal', portalRed: 'portalred', portalBlue: 'portalblue', splats: 'splats', gravityWell: 'gravitywell' };
   const NOTE = 'flag-texture-packs', SHELF = 'flag-texture-packs-mine';
@@ -104,8 +365,16 @@
   const ofPack = (folder) => Object.values(BOXES).map((file) => `${BASE}packs/${folder}/${file}.png`);
   /* which hosted pack, or which of your own, do these nine addresses show? */
   const packOf = (values) => PACKS.find(([folder]) => ofPack(folder).join() === values.join());
+  /* the packs behind nine addresses, if all of them are packs of the gallery */
+  function idsOf(values) {
+    const id = (v) => (v.startsWith(`${BASE}packs/`) ? v.slice(BASE.length + 6).split('/')[0] : v.startsWith(THEIRS) ? `_${v.slice(THEIRS.length).split('/')[0]}` : ''), [tiles, mix] = values[0].split('#mix=');
+    const ids = [...(mix ? readMix(mix, IN_TILES) ?? [] : Array(IN_TILES).fill(id(tiles))), id(values[1]), id(values[4]), id(values[7])];
+    return ids.length === PARTS.length && ids.every((i) => byId.has(i)) ? ids : null;
+  }
+  const theirOf = (values) => THEIR_PACKS.find(([id]) => mixAddresses(BASE, readMix(id)).join() === values.join());
+  const isMix = (values) => values[0].includes('#mix=') || values.every((v) => v.startsWith(BASE) || v.startsWith(THEIRS));
   const mineOf = (values) => mine.find((pack) => whole9(pack.at).join() === values.join());
-  const nameOf = (values) => mineOf(values)?.name ?? packOf(values)?.[1] ?? '';
+  const nameOf = (values) => mineOf(values)?.name ?? packOf(values)?.[1] ?? theirOf(values)?.[1] ?? (isMix(values) ? 'Your mix' : '');
 
   /* ---------- your own packs: { id, name, at: nine addresses, '' for the game's own picture } ---------- */
   /* Packs as text. A pack is a name and nine addresses; an empty address means the game's own picture. Everything read from a text is cleaned:
@@ -224,7 +493,7 @@
     busy = false;
     if (waiting) { const next = waiting; waiting = null; return apply(next[0], next[1], next[2] ?? back); }
     if (done === 'saved') {
-      light(values);
+      setOn(idsOf(values)); light(values);
       tell(name ? `${name} is on. Start a game to see it.` : 'Your earlier textures are back.', { back });
     } else if (mineOf(values) && /^Error with/.test(done)) {
       /* one of your own pictures is broken: nothing was saved, so the boxes get back what is on */
@@ -319,50 +588,6 @@
 
   /* The small map, piece by piece, for drawing your own packs: number of the picture, then x, y and size in it, then the place on the map
      (640 x 400), in base 36. */
-  const SCENE = `0,eg,4g,14,14,14 0,eg,4g,14,28,14 0,eg,4g,14,3c,14 0,eg,4g,14,4g,14 0,eg,4g,14,5k,14 0,eg,4g,14,6o,14 0,eg,4g,14,a0,14 0,eg,4g,14,b4,14
-0,eg,4g,14,c8,14 0,eg,4g,14,dc,14 0,eg,4g,14,eg,14 0,eg,4g,14,fk,14 0,eg,4g,14,14,28 0,eg,4g,14,28,28 0,eg,4g,14,3c,28 0,eg,4g,14,4g,28
-0,eg,4g,14,5k,28 0,eg,4g,14,6o,28 0,eg,4g,14,7s,28 0,eg,4g,14,8w,28 0,eg,4g,14,a0,28 0,eg,4g,14,b4,28 0,eg,4g,14,c8,28 0,eg,4g,14,dc,28
-0,eg,4g,14,eg,28 0,eg,4g,14,fk,28 0,eg,4g,14,14,3c 0,eg,4g,14,28,3c 0,eg,4g,14,3c,3c 0,eg,4g,14,4g,3c 0,eg,4g,14,5k,3c 0,eg,4g,14,6o,3c
-0,eg,4g,14,7s,3c 0,eg,4g,14,8w,3c 0,eg,4g,14,a0,3c 0,eg,4g,14,b4,3c 0,eg,4g,14,c8,3c 0,eg,4g,14,dc,3c 0,eg,4g,14,eg,3c 0,eg,4g,14,fk,3c
-0,eg,4g,14,14,4g 0,eg,4g,14,28,4g 0,dc,0,14,28,4g 0,eg,4g,14,3c,4g 0,eg,4g,14,4g,4g 0,eg,4g,14,5k,4g 0,eg,4g,14,7s,4g 0,eg,4g,14,8w,4g
-0,eg,4g,14,a0,4g 0,eg,4g,14,b4,4g 0,eg,4g,14,c8,4g 0,eg,4g,14,eg,4g 0,eg,4g,14,fk,4g 0,eg,4g,14,14,5k 0,eg,4g,14,28,5k 0,eg,4g,14,3c,5k
-0,eg,4g,14,4g,5k 0,eg,4g,14,5k,5k 0,eg,4g,14,6o,5k 0,eg,4g,14,7s,5k 0,eg,4g,14,8w,5k 0,eg,4g,14,a0,5k 0,eg,4g,14,b4,5k 0,eg,4g,14,c8,5k
-0,eg,4g,14,dc,5k 0,eg,4g,14,eg,5k 0,eg,4g,14,14,6o 0,eg,4g,14,28,6o 0,eg,4g,14,3c,6o 0,eg,4g,14,4g,6o 0,eg,4g,14,5k,6o 0,eg,4g,14,6o,6o
-0,fk,4g,14,7s,6o 0,fk,4g,14,8w,6o 0,eg,4g,14,a0,6o 0,eg,4g,14,b4,6o 0,dc,0,14,b4,6o 0,eg,4g,14,c8,6o 0,eg,4g,14,dc,6o 0,eg,4g,14,eg,6o
-0,eg,4g,14,fk,6o 0,eg,4g,14,28,7s 0,eg,4g,14,3c,7s 0,eg,4g,14,4g,7s 0,eg,4g,14,5k,7s 0,eg,4g,14,6o,7s 0,fk,4g,14,7s,7s 0,fk,4g,14,8w,7s
-0,eg,4g,14,a0,7s 0,eg,4g,14,b4,7s 0,go,4g,14,c8,7s 0,go,4g,14,dc,7s 0,eg,4g,14,eg,7s 0,eg,4g,14,fk,7s 0,eg,4g,14,14,8w 0,eg,4g,14,28,8w
-0,eg,4g,14,3c,8w 0,eg,4g,14,4g,8w 0,eg,4g,14,5k,8w 0,eg,4g,14,6o,8w 0,eg,4g,14,7s,8w 0,eg,4g,14,a0,8w 0,eg,4g,14,b4,8w 0,go,4g,14,dc,8w
-0,eg,4g,14,eg,8w 0,eg,4g,14,fk,8w 0,0,7s,k,0,0 0,64,5k,k,k,0 0,64,64,k,k,k 0,0,64,k,0,k 0,6o,5k,k,14,0 0,64,5k,k,1o,0 0,9g,8c,k,1o,k 0,6o,64,k,14,k
-0,6o,5k,k,28,0 0,64,5k,k,2s,0 0,9g,bo,k,2s,k 0,a0,8c,k,28,k 0,6o,5k,k,3c,0 0,64,5k,k,3w,0 0,9g,bo,k,3w,k 0,a0,bo,k,3c,k 0,6o,5k,k,4g,0 0,64,5k,k,50,0
-0,9g,bo,k,50,k 0,a0,bo,k,4g,k 0,6o,5k,k,5k,0 0,64,5k,k,64,0 0,2s,8c,k,64,k 0,a0,bo,k,5k,k 0,6o,5k,k,6o,0 0,cs,7s,k,78,0 0,8c,ak,k,78,k 0,3c,8c,k,6o,k
-0,0,7s,k,a0,0 0,64,5k,k,ak,0 0,9g,8c,k,ak,k 0,4g,ak,k,a0,k 0,6o,5k,k,b4,0 0,64,5k,k,bo,0 0,9g,bo,k,bo,k 0,a0,8c,k,b4,k 0,6o,5k,k,c8,0 0,64,5k,k,cs,0
-0,9g,bo,k,cs,k 0,a0,bo,k,c8,k 0,6o,5k,k,dc,0 0,64,5k,k,dw,0 0,9g,bo,k,dw,k 0,a0,bo,k,dc,k 0,6o,5k,k,eg,0 0,64,5k,k,f0,0 0,2s,8c,k,f0,k 0,a0,bo,k,eg,k
-0,6o,5k,k,fk,0 0,64,5k,k,g4,0 0,64,64,k,g4,k 0,3c,8c,k,fk,k 0,6o,5k,k,go,0 0,cs,7s,k,h8,0 0,cs,64,k,h8,k 0,6o,64,k,go,k 0,0,5k,k,0,14 0,64,6o,k,k,14
-0,8c,9g,k,k,1o 0,0,64,k,0,1o 0,6o,b4,k,14,14 0,9g,8w,k,1o,14 0,8w,9g,k,14,1o 0,3c,8w,k,6o,14 0,ak,4g,k,78,14 0,1o,bo,k,78,1o 0,8w,b4,k,7s,14
-0,64,5k,k,8c,14 0,9g,bo,k,8c,1o 0,28,bo,k,7s,1o 0,6o,5k,k,8w,14 0,3w,b4,k,9g,14 0,ak,bo,k,9g,1o 0,a0,bo,k,8w,1o 0,28,4g,k,a0,14 0,9g,8w,k,ak,14
-0,b4,bo,k,a0,1o 0,3c,8w,k,fk,14 0,64,b4,k,g4,14 0,3w,9g,k,g4,1o 0,6o,6o,k,go,14 0,cs,5k,k,h8,14 0,cs,64,k,h8,1o 0,4g,9g,k,go,1o 0,0,5k,k,0,28
-0,8c,a0,k,k,28 0,cs,64,k,k,2s 0,0,64,k,0,2s 0,4g,a0,k,go,28 0,cs,5k,k,h8,28 0,cs,64,k,h8,2s 0,0,64,k,go,2s 0,0,5k,k,0,3c 0,cs,5k,k,k,3c 0,cs,64,k,k,3w
-0,0,64,k,0,3w 0,64,8w,k,78,3c 0,64,9g,k,78,3w 0,8w,78,k,6o,3w 0,6o,8w,k,7s,3c 0,cs,9g,k,8c,3w 0,6o,9g,k,7s,3w 0,4g,5k,k,b4,3c 0,8c,14,k,bo,3c
-0,k,ak,k,bo,3w 0,3c,6o,k,c8,3c 0,2s,ak,k,cs,3w 0,14,50,k,c8,3w 0,0,5k,k,go,3c 0,cs,5k,k,h8,3c 0,cs,64,k,h8,3w 0,0,64,k,go,3w 0,0,5k,k,0,4g
-0,cs,5k,k,k,4g 0,cs,64,k,k,50 0,0,64,k,0,50 0,8c,7s,k,64,4g 0,3w,k,k,64,50 0,8w,78,k,5k,50 0,8w,7s,k,6o,4g 0,64,6o,k,78,4g 0,ak,bo,k,78,50
-0,a0,8c,k,6o,50 0,6o,b4,k,7s,4g 0,cs,a0,k,8c,4g 0,b4,bo,k,7s,50 0,14,b4,k,c8,4g 0,1o,5k,k,cs,4g 0,1o,bo,k,cs,50 0,3c,b4,k,dc,4g 0,cs,7s,k,dw,4g
-0,cs,8c,k,dw,50 0,28,bo,k,dc,50 0,0,5k,k,go,4g 0,cs,5k,k,h8,4g 0,cs,64,k,h8,50 0,4g,ak,k,go,50 0,0,5k,k,0,5k 0,cs,5k,k,k,5k 0,1o,9g,k,k,64
-0,0,64,k,0,64 0,8c,7s,k,50,5k 0,3w,1o,k,50,64 0,4g,78,k,4g,64 0,a0,3c,k,5k,5k 0,9g,8w,k,64,5k 0,b4,bo,k,5k,64 0,0,7s,k,fk,5k 0,3w,b4,k,g4,5k
-0,64,64,k,g4,64 0,4g,3w,k,fk,64 0,4g,b4,k,go,5k 0,cs,5k,k,h8,5k 0,cs,64,k,h8,64 0,6o,64,k,go,64 0,0,5k,k,0,6o 0,1o,a0,k,k,6o 0,64,64,k,k,78
-0,0,64,k,0,78 0,28,a0,k,14,6o 0,50,8c,k,1o,78 0,6o,9g,k,14,78 0,4g,4g,k,fk,6o 0,64,b4,k,g4,6o 0,3w,9g,k,g4,78 0,6o,6o,k,go,6o 0,cs,5k,k,h8,6o
-0,cs,64,k,h8,78 0,4g,9g,k,go,78 0,0,5k,k,0,7s 0,64,6o,k,k,7s 0,bo,8c,k,k,8c 0,0,64,k,0,8c 0,6o,6o,k,14,7s 0,50,8w,k,1o,7s 0,cs,8c,k,1o,8c
-0,c8,8c,k,14,8c 0,4g,a0,k,go,7s 0,cs,5k,k,h8,7s 0,cs,64,k,h8,8c 0,b4,9g,k,go,8c 0,0,5k,k,0,8w 0,bo,8w,k,k,8w 0,64,64,k,k,9g 0,0,64,k,0,9g
-0,c8,8w,k,14,8w 0,2s,ak,k,1o,9g 0,6o,9g,k,14,9g 0,9g,6o,k,8c,8w 0,64,9g,k,8c,9g 0,a0,ak,k,7s,9g 0,a0,6o,k,8w,8w 0,cs,7s,k,9g,8w 0,8c,ak,k,9g,9g
-0,6o,64,k,8w,9g 0,0,7s,k,c8,8w 0,cs,7s,k,cs,8w 0,8c,ak,k,cs,9g 0,4g,ak,k,c8,9g 0,ak,a0,k,g4,8w 0,64,9g,k,g4,9g 0,a0,ak,k,fk,9g 0,b4,a0,k,go,8w
-0,cs,5k,k,h8,8w 0,cs,64,k,h8,9g 0,6o,64,k,go,9g 0,0,5k,k,0,a0 0,64,6o,k,k,a0 0,9g,bo,k,k,ak 0,0,8c,k,0,ak 0,6o,6o,k,14,a0 0,2s,b4,k,1o,a0
-0,9g,bo,k,1o,ak 0,a0,bo,k,14,ak 0,3c,b4,k,28,a0 0,64,5k,k,2s,a0 0,9g,bo,k,2s,ak 0,a0,bo,k,28,ak 0,6o,5k,k,3c,a0 0,64,5k,k,3w,a0 0,9g,bo,k,3w,ak
-0,a0,bo,k,3c,ak 0,6o,5k,k,4g,a0 0,64,5k,k,50,a0 0,9g,bo,k,50,ak 0,a0,bo,k,4g,ak 0,6o,5k,k,5k,a0 0,64,5k,k,64,a0 0,9g,bo,k,64,ak 0,a0,bo,k,5k,ak
-0,6o,5k,k,6o,a0 0,9g,b4,k,78,a0 0,9g,bo,k,78,ak 0,a0,bo,k,6o,ak 0,a0,b4,k,7s,a0 0,64,6o,k,8c,a0 0,9g,bo,k,8c,ak 0,a0,bo,k,7s,ak 0,6o,6o,k,8w,a0
-0,8c,b4,k,9g,a0 0,9g,bo,k,9g,ak 0,a0,bo,k,8w,ak 0,8w,b4,k,a0,a0 0,64,5k,k,ak,a0 0,9g,bo,k,ak,ak 0,a0,bo,k,a0,ak 0,6o,5k,k,b4,a0 0,3w,b4,k,bo,a0
-0,9g,bo,k,bo,ak 0,a0,bo,k,b4,ak 0,4g,b4,k,c8,a0 0,8c,b4,k,cs,a0 0,9g,bo,k,cs,ak 0,a0,bo,k,c8,ak 0,8w,b4,k,dc,a0 0,64,5k,k,dw,a0 0,9g,bo,k,dw,ak
-0,a0,bo,k,dc,ak 0,6o,5k,k,eg,a0 0,9g,b4,k,f0,a0 0,9g,bo,k,f0,ak 0,a0,bo,k,eg,ak 0,a0,b4,k,fk,a0 0,64,6o,k,g4,a0 0,9g,bo,k,g4,ak 0,a0,bo,k,fk,ak
-0,6o,6o,k,go,a0 0,cs,5k,k,h8,a0 0,cs,8c,k,h8,ak 0,a0,bo,k,go,ak 7,3c,0,3c,8g,54 0,fk,14,14,3c,28 0,dc,4g,14,eg,28 1,0,0,14,fk,4g 0,dc,14,14,dc,6o
-4,0,0,14,4g,7s 2,0,0,14,3c,8w 0,eg,3c,14,a0,8w 0,fk,3c,14,b4,8w 0,go,14,14,eg,8w 0,fk,0,14,7o,54 0,go,0,14,dg,1k 0,fk,14,14,dt,o`.split(/\s+/);
 
   /* draws the small map from a pack's own pictures, in the same way for every pack. The game asks the same of a picture: another
      page must be allowed to read it. Gives an address of the drawing, or the names of the pictures that do not load */
@@ -601,26 +826,29 @@
     /* packs brought along in the address are shown first and only added when you say so */
     const brought = /^#take=(flag-packs:[\w-]+)$/.exec(location.hash);
     if (brought) { history.replaceState(history.state, '', location.pathname + location.search); fromLink(brought[1]); return true; }
-    const asked = /^#pack=([\w-]{1,40})$/.exec(location.hash);
+    const asked = /^#(pack|mix)=([\w.-]{1,600})$/.exec(location.hash);
     if (!asked) return false;
     /* out of the address, so that loading the page again does not do it again */
     history.replaceState(history.state, '', location.pathname + location.search);
-    const [, value] = asked, name = PACKS.find(([folder]) => folder === value)?.[1];
-    if (!name) { tell('This script does not know that pack.'); return true; }
-    const values = ofPack(value);
+    const [, kind, value] = asked, ids = kind === 'mix' ? readMix(value) : null, known = [...PACKS, ...THEIR_PACKS].map(([id]) => id);
+    const mixed = ids?.every((id) => known.includes(id)) ? mixAddresses(BASE, ids) : null, name = mixed ? nameOf(mixed) : PACKS.find(([folder]) => folder === value)?.[1];
+    if (!name) { tell('This script does not know that pack. Install its newest version from the gallery.'); return true; }
+    const values = mixed ?? ofPack(value);
     if (packOf(values)) cards.get(packOf(values)[0])?.scrollIntoView({ block: 'center' });
     /* only the gallery's own button puts a pack on at once: a link on any other page has to ask */
     let from = ''; try { from = new URL(document.referrer).origin; } catch { /* no page sent the player */ }
     if (first && from === HOME) apply(values, name, null);
-    else tell(`A link brought you here with the texture pack ${name}.`, { button: `Use ${name} now`, press: () => apply(values, name, null) });
+    else tell(`A link brought you here with ${name === 'Your mix' ? 'a mix of texture packs' : `the texture pack ${name}`}.`, { button: name === 'Your mix' ? 'Use this mix now' : `Use ${name} now`, press: () => apply(values, name, null) });
     return true;
   }
 
   function start() {
     document.body.append(host);
-    if (!whole) { if (/^#pack=/.test(location.hash)) tell('The game has changed its textures page, and this script cannot fill it in any more. Copy the addresses of the pack by hand.'); return; }
-    shelf(); light(valuesNow());
-    const note = readNote(), on = nameOf(valuesNow());
+    if (!whole) { if (/^#(pack|mix)=/.test(location.hash)) tell('The game has changed its textures page, and this script cannot fill it in any more. Copy the addresses of the pack by hand.'); return; }
+    /* a pack chosen by hand among the game's own ends what the script has on */
+    document.addEventListener('click', (e) => { if (e.isTrusted && (e.target.closest?.('#texture-list .texture-choice') || e.target.closest?.('#custom-textures-btn'))) setOn(null); }, true);
+    const worn = getOn(); shelf(); light(worn ? mixAddresses(BASE, worn) : valuesNow());
+    const note = readNote(), on = worn ? titleOf(worn) : nameOf(valuesNow());
     if (arrive(true)) return;
     if (choice.surprise && !note && surprise()) return;
     if (on) tell(`${on} is on. Start a game to see it.`, { back: note?.before ?? null });
@@ -628,4 +856,5 @@
   /* the page writes your present textures into the boxes while it loads: wait until it has */
   if (document.readyState === 'complete') setTimeout(start); else addEventListener('load', () => setTimeout(start));
   addEventListener('hashchange', () => { if (whole) arrive(false); });
+  }
 })();

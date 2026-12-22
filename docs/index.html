@@ -3,22 +3,63 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Flag texture packs</title>
-<meta name="description" content="Forty looks for the classic flag game. Roll a ball in each one, put it on, or paint your own.">
+<meta name="description" content="A hundred looks for the classic flag game. Roll a ball in each one, mix their walls, flags and boosts, and put your mix on.">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ccircle cx='16' cy='16' r='13' fill='%23e5484d'/%3E%3C/svg%3E">
 <link rel="stylesheet" href="page.css">
-<div class="bar"><h1>Flag texture packs</h1><p id="about">Forty looks for the classic flag game.</p><a class="code" href="https://github.com/OpenTagGames/flag-texture-packs" aria-label="Code on GitHub"><svg viewBox="0 0 16 16" width="22" height="22" aria-hidden="true"><path fill="currentColor" d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27s1.36.09 2 .27c1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.01 8.01 0 0 0 16 8c0-4.42-3.58-8-8-8"/></svg><span>Code on GitHub</span></a></div>
+<div class="bar"><h1>Flag texture packs</h1><p id="about">A hundred looks for the classic flag game.</p><a class="code" href="https://github.com/OpenTagGames/flag-texture-packs" aria-label="Code on GitHub"><svg viewBox="0 0 16 16" width="22" height="22" aria-hidden="true"><path fill="currentColor" d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27s1.36.09 2 .27c1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.01 8.01 0 0 0 16 8c0-4.42-3.58-8-8-8"/></svg><span>Code on GitHub</span></a></div>
 <header class="stage">
   <canvas id="field" aria-label="A ball rolls on a map in the look you chose"></canvas>
+  <div class="tip" id="tip" hidden></div>
+  <div class="zoom"><button id="nearer" aria-label="Zoom in">+</button><button id="farther" aria-label="Zoom out">−</button></div>
   <div class="over">
-    <div class="now"><button id="prev" aria-label="Previous pack">←</button><strong id="name" aria-live="polite">Waffle</strong><button id="next" aria-label="Next pack">→</button>
-      <button id="wear" class="main">Put it on</button><button id="map">Another map</button></div>
-    <p class="hint" id="hint">Arrow keys or WASD roll the ball. On a phone, hold a finger where it should go.</p>
+    <div class="panel" id="panel">
+      <div class="picker" id="picker" hidden>
+        <div class="head"><strong id="picker-name"></strong><input id="picker-find" type="search" placeholder="Pack or maker" aria-label="Find a pack or its maker"><select id="picker-kind" aria-label="Category"></select><button id="picker-close">Done</button></div>
+        <div class="strip" id="strip"></div>
+      </div>
+      <div class="now"><button id="prev" aria-label="Previous pack">←</button><strong id="name" aria-live="polite">Waffle</strong><button id="next" aria-label="Next pack">→</button><button id="like" class="star" aria-label="Add it to your favorites">☆</button>
+        <button id="wear" class="main">Put it on</button><button id="map">Another map</button></div>
+      <div class="mixer"><div class="chips" id="chips" role="group" aria-label="Change one piece"></div>
+        <div class="do"><button id="surprise">Surprise me</button><button id="undo" disabled>Undo</button><label id="only" hidden><input type="checkbox" id="only-liked"> Only favorites</label></div></div>
+      <p class="hint" id="hint">Click a piece on the field to swap it. Arrow keys or WASD roll the ball.</p>
+    </div>
   </div>
 </header>
 <main>
+  <section id="setup">
+    <div class="box">
+      <div id="steps">
+        <h2 id="setup-title">Change packs with one press</h2>
+        <p id="wish" hidden></p>
+        <ol>
+          <li><a id="get" href="https://violentmonkey.github.io/get-it/" target="_blank" rel="noopener">Add the extension</a> that runs small scripts. It is free. <span id="allow">In Chrome and Edge, open its details afterwards and switch on "Allow user scripts".</span></li>
+          <li><a id="install" href="script/use-packs.user.js" target="_blank">Install our script</a> and confirm. Then come back here.</li>
+        </ol>
+        <p id="missing" hidden>The script is not there yet. Did you confirm it? <button id="check">Look again</button></p>
+        <details><summary>Without the script</summary><p><button id="copy">Copy the nine addresses</button> of the pack above and paste them into the boxes of the game's textures page.</p><p class="small" id="copied" role="status"></p></details>
+      </div>
+      <div id="ready" hidden>
+        <h2>Ready</h2>
+        <p id="on-now" role="status"></p>
+        <p>"Put it on" changes the pack at once. In a game, press \ or the button with four colors to change it there. Your favorites and mixes are there too.</p>
+        <button id="back">Back to mine</button>
+      </div>
+    </div>
+  </section>
+  <section id="mix">
+    <h2 id="mix-name">Your mix</h2>
+    <p id="mix-about"></p>
+    <ul class="parts" id="parts"></ul>
+    <div class="row"><button id="link">Copy the link</button><button id="nine">Download the pictures</button></div>
+    <p id="mix-said" class="small" role="status"></p>
+  </section>
   <section>
     <h2>Pick a pack</h2>
-    <div class="tags" id="tags"></div>
+    <div class="find"><input id="find" type="search" placeholder="Find by name or maker" aria-label="Find a pack by its name or maker"><select id="maker" aria-label="Maker"><option value="">Every maker</option></select></div>
+    <div class="tags kinds" id="kinds" role="group" aria-label="Category"></div>
+    <div class="tags looks" id="tags" role="group" aria-label="Look"></div>
+    <p id="none" hidden>No pack fits. Try another word or look.</p>
+    <div class="cards" id="saved" hidden></div>
     <div class="cards" id="cards"></div>
   </section>
   <section id="paint">
@@ -30,7 +71,7 @@
       <label>Floor<input type="color" id="c-floor" value="#1f2a2c"></label>
       <label>Red<input type="color" id="c-red" value="#ff4d4d"></label>
       <label>Blue<input type="color" id="c-blue" value="#3f8cff"></label>
-      <button id="lucky">Surprise me</button>
+      <button id="lucky">Random colors</button>
       <button id="save" class="main">Download my pack</button>
     </div>
     <p id="said" class="small" role="status"></p>
@@ -40,20 +81,8 @@
     <h2>Send yours in</h2>
     <p>Download your pack here, then <a href="https://github.com/OpenTagGames/flag-texture-packs/issues/new?template=new-pack.yml">open this form</a> and drop the file into it. You need a free GitHub account. We check it and add it to the gallery.</p>
   </section>
-  <footer class="small"><a href="https://github.com/OpenTagGames/flag-texture-packs">All files</a>. Pictures: CC BY 4.0. Code: MIT. An unofficial fan project, not made by the makers of the game.</footer>
+  <footer><p><a href="https://github.com/OpenTagGames/flag-texture-packs">The code and our packs are on GitHub</a></p><p class="small">Our own packs: CC BY 4.0. Code: MIT. The packs by other makers belong to them and load from <a href="https://github.com/TagPro-gg/tagpro-texture-packs">their public repository</a>. An unofficial fan project, not made by the makers of the game.</p></footer>
   <footer id="pages"><a href="https://opentaggames.github.io/map-finder/">Map finder</a> <a href="https://classic-map-editor.pages.dev">Map editor</a> <a aria-current="page">Texture packs</a> <a href="https://opentaggames.github.io/rolling-flags/">Rolling flags in TypeScript</a> <a href="https://opentaggames.github.io/rolling-flags-rs/">Rolling flags in Rust</a> <a href="https://github.com/OpenTagGames">Code on GitHub</a></footer>
 </main>
-<dialog id="how">
-  <h2>Put on <span id="how-name"></span></h2>
-  <p>A small browser script does it with one press. You set it up once.</p>
-  <ol>
-    <li><a href="https://violentmonkey.github.io/get-it/" target="_blank" rel="noopener">Add Violentmonkey</a> to your browser. Tampermonkey works too.</li>
-    <li><a href="script/use-packs.user.js" target="_blank">Install the script</a> and confirm.</li>
-    <li><button id="again" class="main">Load this page again</button> Then press "Put it on".</li>
-  </ol>
-  <p>Without the script: <button id="copy">Copy the nine addresses</button> and paste them into the boxes of the game's textures page.</p>
-  <p class="small" id="copied" role="status"></p>
-  <form method="dialog"><button>Close</button></form>
-</dialog>
 <script type="module" src="page.js"></script>
 </html>

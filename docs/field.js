@@ -289,7 +289,7 @@ var Field = class {
     for (let y = Y - 1; y <= Y + 1; y++) for (let x = X - 1; x <= X + 1; x++) {
       const c = this.at(x, y), dx = b.x - x - 0.5, dy = b.y - y - 0.5, d = Math.hypot(dx, dy), k = key(x, y);
       if (c === "*" && d < R + 0.35) {
-        this.marks.push({ x: b.x, y: b.y, t: this.t, team: b.team, i: Math.floor(Math.random() * 7) });
+        this.marks.push({ x: b.x, y: b.y, t: this.t, team: b.team, i: Math.floor(Math.random() * 7) }); /* a pack may have fewer */
         if (this.marks.length > 14) this.marks.shift();
         b.dead = this.t + 1.4;
         b.flag = false;
@@ -332,17 +332,17 @@ var Field = class {
     }
   }
   /* outside the map the pack's own wall goes on to every side, and the light falls off softly */
-  around(g, W, H, S, cx, cy, back) {
-    if (!this.wall_ || this.wall_.of !== this.s) {
+  around(g, W, H, S, cx, cy, back, seenW = W, seenH = H) {
+    if (!this.wall_ || this.wall_.of !== this.s.tiles) {
       const c = document.createElement("canvas"); c.width = c.height = 40; const q = c.getContext("2d");
       FULL_QUARTERS.forEach((v, k) => { const [a, b] = quarterAt(v), x = k === 1 || k === 2 ? 20 : 0, y = k > 1 ? 20 : 0; q.drawImage(this.s.tiles, a * 20, b * 20, 20, 20, x, y, 20, 20); });
-      this.wall_ = { of: this.s, c };
+      this.wall_ = { of: this.s.tiles, c };
     }
     const k = S / 40, ox = Math.round(W / 2 - cx * S), oy = Math.round(H / 2 - cy * S);
     g.setTransform(1, 0, 0, 1, 0, 0); g.globalAlpha = 1; g.fillStyle = back; g.fillRect(0, 0, W, H);
     g.setTransform(k, 0, 0, k, ox, oy); g.globalAlpha = 0.62; g.fillStyle = g.createPattern(this.wall_.c, "repeat"); g.fillRect(-ox / k, -oy / k, W / k, H / k); g.globalAlpha = 1;
     /* an oval of light round the map */
-    const w = this.w * 20, h = this.h * 20, far = Math.max(1.9, 1.15 * Math.hypot(W / k / 2 / w, H / k / 2 / h));
+    const w = this.w * 20, h = this.h * 20, far = Math.max(1.9, 1.15 * Math.hypot(seenW / k / 2 / w, seenH / k / 2 / h));
     g.setTransform(k * w, 0, 0, k * h, ox + w * k, oy + h * k);
     const l = g.createRadialGradient(0, 0, 0.9, 0, 0, far); l.addColorStop(0, "rgba(8,10,13,0)"); l.addColorStop(1, "rgba(8,10,13,0.86)"); g.fillStyle = l;
     g.fillRect((-ox - w * k) / (k * w), (-oy - h * k) / (k * h), W / (k * w), H / (k * h));
@@ -350,24 +350,38 @@ var Field = class {
   }
   /* ctx in canvas pixels, S of them a tile, the middle of the picture at (cx, cy) tiles */
   paint(g, W, H, S, cx, cy, back = "#0b0d12") {
-    const s = this.s, k = S / 40, f = Math.floor(this.t * 6) % 4, b = this.ball;
-    this.around(g, W, H, S, cx, cy, back);
+    const s = this.s, k = S / 40, f = Math.floor(this.t * 6), b = this.ball;
+    const ground = (g2, w2, h2, x2, y2) => {
+      this.around(g2, w2, h2, S, x2, y2, back, W, H);
+      g2.imageSmoothingEnabled = true;
+      g2.imageSmoothingQuality = "high";
+      g2.setTransform(k, 0, 0, k, Math.round(w2 / 2 - x2 * S), Math.round(h2 / 2 - y2 * S));
+      g2.drawImage(this.still, 0, 0);
+    };
+    /* all that does not move is drawn once and kept: the view while the camera rests, or, when it follows the ball, all it can see (reach: width, height, middle) */
+    const [bw, bh, bx, by] = this.reach ?? [W, H, cx, cy], kept = this.kept ??= { c: document.createElement("canvas"), at: "", of: null, drawn: false }, at = [W, H, S, bw, bh, bx, by].join();
+    if (kept.at !== at || kept.of !== this.still) {
+      kept.at = at; kept.of = this.still; kept.drawn = false; ground(g, W, H, cx, cy);
+    } else {
+      if (!kept.drawn) { if (kept.c.width !== bw || kept.c.height !== bh) { kept.c.width = bw; kept.c.height = bh; } ground(kept.c.getContext("2d", { alpha: false }), bw, bh, bx, by); kept.drawn = true; }
+      g.setTransform(1, 0, 0, 1, 0, 0); g.globalAlpha = 1;
+      g.drawImage(kept.c, Math.round(W / 2 - cx * S) - Math.round(bw / 2 - bx * S), Math.round(H / 2 - cy * S) - Math.round(bh / 2 - by * S));
+    }
     g.imageSmoothingEnabled = true;
     g.imageSmoothingQuality = "high";
     g.setTransform(k, 0, 0, k, Math.round(W / 2 - cx * S), Math.round(H / 2 - cy * S));
-    g.drawImage(this.still, 0, 0);
     for (const q of this.marks) {
       const l = this.t - q.t;
       if (l > 24) continue;
       g.globalAlpha = Math.min(1, (24 - l) / 8);
-      g.drawImage(s.splats, q.i * 120, (q.team - 1) * 120, 120, 120, q.x * 40 - 60, q.y * 40 - 60, 120, 120);
+      g.drawImage(s.splats, (q.i % Math.floor(s.splats.width / 120)) * 120, (q.team - 1) * 120, 120, 120, q.x * 40 - 60, q.y * 40 - 60, 120, 120);
     }
     g.globalAlpha = 1;
     const own = b.team === 1 ? "B" : "R";
     for (let y = 0; y < this.h; y++) for (let x = 0; x < this.w; x++) {
       const c = this.m.rows[y][x];
       if (!"ohjp%b@gRBYw".includes(c)) continue;
-      const on = this.up(x, y), strip = (n) => g.drawImage(s[n], (on ? f : Math.floor(s[n].width / 40) - 1) * 40, 0, 40, 40, x * 40, y * 40, 40, 40);
+      const on = this.up(x, y), strip = (n) => g.drawImage(s[n], (on ? f % (Math.floor(s[n].width / 40) - 1) : Math.floor(s[n].width / 40) - 1) * 40, 0, 40, 40, x * 40, y * 40, 40, 40);
       if (c === "o") strip("speedpad");
       else if (c === "h") strip("speedpadred");
       else if (c === "j") strip("speedpadblue");
@@ -390,7 +404,19 @@ var Field = class {
     if (flag >= 0) g.drawImage(this.s.tiles, (13 + flag) * 40, 40, 40, 40, x * 40 - 7, y * 40 - 52, 40, 40);
   }
 };
+/* which piece lies at a place, by the names in mix.js. near: a finger is not that exact, so a piece beside the place counts too */
+function pieceAt(f, x, y, near = 0) {
+  const b = f.ball, SMALL = { o: "pads", h: "pads", j: "pads", "@": "portals", w: "portals", "%": "bomb", "*": "spike", g: "gates", b: "button", p: "power", R: "flags", B: "flags", Y: "flags" };
+  if (!b.dead && Math.hypot(b.x - x, b.y - y) < 0.55 + near / 2) return { k: "balls", x: b.x - 0.5, y: b.y - 0.5 };
+  const X = Math.floor(x), Y = Math.floor(y);
+  if (SMALL[f.at(X, Y)]) return { k: SMALL[f.at(X, Y)], x: X, y: Y };
+  if (near) for (let r = Y - 1; r <= Y + 1; r++) for (let c = X - 1; c <= X + 1; c++) if (SMALL[f.at(c, r)] && Math.hypot(c + 0.5 - x, r + 0.5 - y) < 0.5 + near) return { k: SMALL[f.at(c, r)], x: c, y: r };
+  const q = f.marks.find((m) => f.t - m.t < 22 && Math.hypot(m.x - x, m.y - y) < 0.8); if (q) return { k: "splats", x: q.x - 0.5, y: q.y - 0.5 };
+  const at = f.at(X, Y), u = x - X, v = y - Y, wall = { "#": true, "1": v > u, "7": u + v < 1, "9": u > v, "3": u + v > 1 }[at];
+  return { k: at === " " || wall ? "walls" : FLOOR[at] ? "team" : "floor", x: X, y: Y };
+}
 export {
+  pieceAt,
   FILES,
   Field,
   layer

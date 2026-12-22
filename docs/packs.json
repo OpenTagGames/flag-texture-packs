@@ -1,374 +1,53 @@
-{
- "version": 1,
- "packs": [
-  {
-   "id": "mint-stripe",
-   "name": "Mint Stripe",
-   "about": "Striped mint walls stand round a cream floor with a few sprinkles.",
-   "tags": [
-    "day",
-    "plain"
-   ]
-  },
-  {
-   "id": "red-canyon",
-   "name": "Red Canyon",
-   "about": "Layered red rock stands round a warm sand floor.",
-   "tags": [
-    "day",
-    "nature"
-   ]
-  },
-  {
-   "id": "ice-cave",
-   "name": "Ice Cave",
-   "about": "Cut blue ice stands round dark, frosted rock.",
-   "tags": [
-    "dark",
-    "nature"
-   ]
-  },
-  {
-   "id": "log-cabin",
-   "name": "Log Cabin",
-   "about": "Painted logs stand round a cool slate floor.",
-   "tags": [
-    "dark",
-    "nature"
-   ]
-  },
-  {
-   "id": "eight-bit-brick",
-   "name": "Eight Bit Brick",
-   "about": "Chunky grey bricks stand round a dark tiled floor.",
-   "tags": [
-    "dark",
-    "pixel"
-   ]
-  },
-  {
-   "id": "cut-grass",
-   "name": "Cut Grass",
-   "about": "Pale concrete stands round a mown green pitch.",
-   "tags": [
-    "dark",
-    "nature"
-   ]
-  },
-  {
-   "id": "night-garden",
-   "name": "Night Garden",
-   "about": "Purple cobbles stand round a deep blue floor.",
-   "tags": [
-    "dark",
-    "nature"
-   ]
-  },
-  {
-   "id": "pixel-temple",
-   "name": "Pixel Temple",
-   "about": "Mossy stone blocks in big pixels stand round a jungle floor.",
-   "tags": [
-    "dark",
-    "pixel",
-    "nature"
-   ]
-  },
-  {
-   "id": "daylight",
-   "name": "Daylight",
-   "about": "Soft grey walls stand round a nearly white floor.",
-   "tags": [
-    "day",
-    "plain"
-   ]
-  },
-  {
-   "id": "blue-slate",
-   "name": "Blue Slate",
-   "about": "Raised slate walls stand round a dark navy floor.",
-   "tags": [
-    "dark",
-    "plain"
-   ]
-  },
-  {
-   "id": "pixel-glacier",
-   "name": "Pixel Glacier",
-   "about": "Snowy blue ice in big pixels stands round a pale floor.",
-   "tags": [
-    "day",
-    "pixel",
-    "nature"
-   ]
-  },
-  {
-   "id": "waffle",
-   "name": "Waffle",
-   "about": "Golden waffle walls stand round a vanilla floor.",
-   "tags": [
-    "day",
-    "plain"
-   ]
-  },
-  {
-   "id": "amethyst",
-   "name": "Pixel Amethyst",
-   "about": "Violet crystal blocks in big pixels stand round a dusky floor.",
-   "tags": [
-    "dark",
-    "pixel",
-    "nature"
-   ]
-  },
-  {
-   "id": "pink-pearl",
-   "name": "Pink Pearl",
-   "about": "Striped pink walls stand round shiny pearl tiles.",
-   "tags": [
-    "day",
-    "plain"
-   ]
-  },
-  {
-   "id": "circuit-board",
-   "name": "Circuit Board",
-   "about": "Black chips stand on a green board with copper traces.",
-   "tags": [
-    "dark",
-    "plain"
-   ]
-  },
-  {
-   "id": "sandstone",
-   "name": "Sandstone",
-   "about": "Carved brown blocks stand round pale desert paving.",
-   "tags": [
-    "day",
-    "nature"
-   ]
-  },
-  {
-   "id": "key-pattern",
-   "name": "Key Pattern",
-   "about": "Stone blocks with a carved key pattern stand round an ivory floor.",
-   "tags": [
-    "day",
-    "pixel"
-   ]
-  },
-  {
-   "id": "pixel-bamboo",
-   "name": "Pixel Bamboo",
-   "about": "Green bamboo in big pixels stands round a pale floor.",
-   "tags": [
-    "day",
-    "pixel",
-    "nature"
-   ]
-  },
-  {
-   "id": "lava-rock",
-   "name": "Lava Rock",
-   "about": "Dark paper boulders stand round an ash grey floor.",
-   "tags": [
-    "dark",
-    "nature"
-   ]
-  },
-  {
-   "id": "high-contrast",
-   "name": "High Contrast",
-   "about": "Plain white walls stand round a black floor, so everything is easy to see.",
-   "tags": [
-    "dark",
-    "plain"
-   ]
-  },
-  {
-   "id": "blue-reef",
-   "name": "Blue Reef",
-   "about": "Blue coral in big pixels stands round a pale sea green floor.",
-   "tags": [
-    "day",
-    "pixel",
-    "nature"
-   ]
-  },
-  {
-   "id": "rooftops",
-   "name": "Rooftops",
-   "about": "Flat red brick stands round a violet evening floor.",
-   "tags": [
-    "dark",
-    "plain"
-   ]
-  },
-  {
-   "id": "brass-works",
-   "name": "Brass Works",
-   "about": "Stamped brass plates stand round a dark workshop floor.",
-   "tags": [
-    "dark",
-    "plain"
-   ]
-  },
-  {
-   "id": "neon-edge",
-   "name": "Neon Edge",
-   "about": "Dark glass walls have a thin blue glow along the edge.",
-   "tags": [
-    "dark",
-    "plain"
-   ]
-  },
-  {
-   "id": "plain-paper",
-   "name": "Plain Paper",
-   "about": "Quiet brown walls stand round a cream floor, with no shine.",
-   "tags": [
-    "day",
-    "plain"
-   ]
-  },
-  {
-   "id": "harbor-wall",
-   "name": "Harbor Wall",
-   "about": "Painted blue bricks stand round a pale stone floor.",
-   "tags": [
-    "day",
-    "nature"
-   ]
-  },
-  {
-   "id": "moon-base",
-   "name": "Moon Base",
-   "about": "Grey paper panels stand round a pale moon dust floor.",
-   "tags": [
-    "day",
-    "plain"
-   ]
-  },
-  {
-   "id": "graveyard",
-   "name": "Graveyard",
-   "about": "Grey cobbles in big pixels stand round a cold dark floor.",
-   "tags": [
-    "dark",
-    "pixel"
-   ]
-  },
-  {
-   "id": "pebble-wall",
-   "name": "Pebble Wall",
-   "about": "A dry stone wall in big pixels stands round a soft green floor.",
-   "tags": [
-    "day",
-    "pixel",
-    "nature"
-   ]
-  },
-  {
-   "id": "red-planet",
-   "name": "Red Planet",
-   "about": "Painted plum blocks stand round a peach coloured floor.",
-   "tags": [
-    "day",
-    "nature"
-   ]
-  },
-  {
-   "id": "autumn-brick",
-   "name": "Autumn Brick",
-   "about": "Painted old bricks stand round a leaf brown floor.",
-   "tags": [
-    "day",
-    "nature"
-   ]
-  },
-  {
-   "id": "windmill",
-   "name": "Windmill",
-   "about": "Blue green boards in big pixels stand round a cream floor.",
-   "tags": [
-    "day",
-    "pixel"
-   ]
-  },
-  {
-   "id": "snow-field",
-   "name": "Snow Field",
-   "about": "Piled snow in big pixels stands round an icy blue floor.",
-   "tags": [
-    "day",
-    "pixel",
-    "nature"
-   ]
-  },
-  {
-   "id": "savanna",
-   "name": "Savanna",
-   "about": "Layered brown earth stands round a dry grass floor.",
-   "tags": [
-    "day",
-    "nature"
-   ]
-  },
-  {
-   "id": "slate-garden",
-   "name": "Slate Garden",
-   "about": "Painted dark slate stands round a pale blossom floor.",
-   "tags": [
-    "day",
-    "nature"
-   ]
-  },
-  {
-   "id": "pixel-timber",
-   "name": "Pixel Timber",
-   "about": "Wooden boards in big pixels stand round a cool slate floor.",
-   "tags": [
-    "dark",
-    "pixel",
-    "nature"
-   ]
-  },
-  {
-   "id": "iron-forge",
-   "name": "Iron Forge",
-   "about": "Riveted iron plates stand round a dark basalt floor.",
-   "tags": [
-    "dark",
-    "plain"
-   ]
-  },
-  {
-   "id": "midnight",
-   "name": "Midnight",
-   "about": "Very dark walls and floor give little glare in long sessions.",
-   "tags": [
-    "dark",
-    "plain"
-   ]
-  },
-  {
-   "id": "bog",
-   "name": "Bog",
-   "about": "Woven reeds stand round a muddy green floor.",
-   "tags": [
-    "dark",
-    "nature"
-   ]
-  },
-  {
-   "id": "old-ruins",
-   "name": "Old Ruins",
-   "about": "Worn stone blocks in big pixels stand round a pale moss floor.",
-   "tags": [
-    "day",
-    "pixel",
-    "nature"
-   ]
-  }
- ]
-}
+{"version":1,"packs":[
+{"id": "mint-stripe", "name": "Mint Stripe", "about": "Biscuit walls under thick mint icing stand round a cream floor.", "tags": ["day", "painted"], "in": ["food", "cute"]},
+{"id": "red-canyon", "name": "Red Canyon", "about": "Layered red rock stands round a warm sand floor.", "tags": ["day", "painted"], "in": ["nature"]},
+{"id": "ice-cave", "name": "Ice Cave", "about": "Cut blue ice with fresh snow on it stands round a frozen lake.", "tags": ["dark", "painted"], "in": ["nature"]},
+{"id": "log-cabin", "name": "Log Cabin", "about": "Painted logs stand round a cool slate floor.", "tags": ["dark", "painted"], "in": ["materials"]},
+{"id": "eight-bit-brick", "name": "Eight Bit Brick", "about": "A castle wall of big square pixels stands round a nearly plain dark floor.", "tags": ["dark", "pixel", "painted"], "in": ["retro"]},
+{"id": "cut-grass", "name": "Cut Grass", "about": "Clipped hedges on a low stone kerb stand round a dark mown lawn.", "tags": ["dark", "painted"], "in": ["nature"]},
+{"id": "night-garden", "name": "Night Garden", "about": "Purple cobbles stand round a deep blue floor.", "tags": ["dark", "painted"], "in": ["nature", "neon"]},
+{"id": "pixel-temple", "name": "Pixel Temple", "about": "Mossy stone blocks in big pixels stand round a jungle floor.", "tags": ["dark", "pixel", "painted"], "in": ["retro"]},
+{"id": "daylight", "name": "Daylight", "about": "Soft grey walls stand round a nearly white floor.", "tags": ["day", "flat"], "in": ["clean", "precision"]},
+{"id": "blue-slate", "name": "Blue Slate", "about": "Raised slate walls stand round a dark navy floor.", "tags": ["dark", "flat"], "in": ["clean", "precision"]},
+{"id": "pixel-glacier", "name": "Pixel Glacier", "about": "Snowy blue ice in big pixels stands round a pale floor.", "tags": ["day", "pixel", "painted"], "in": ["retro", "nature"]},
+{"id": "waffle", "name": "Waffle", "about": "Golden waffle walls stand round a vanilla floor.", "tags": ["day", "painted"], "in": ["food"]},
+{"id": "amethyst", "name": "Pixel Amethyst", "about": "Violet crystal blocks in big pixels stand round a dusky floor.", "tags": ["dark", "pixel", "painted"], "in": ["retro", "materials"]},
+{"id": "pink-pearl", "name": "Pink Pearl", "about": "Ridged mother of pearl stands round the polished inside of a shell.", "tags": ["day", "painted"], "in": ["cute", "materials"]},
+{"id": "circuit-board", "name": "Circuit Board", "about": "Black chips with gold legs stand on a green board.", "tags": ["dark", "painted"], "in": ["materials", "neon"]},
+{"id": "sandstone", "name": "Sandstone", "about": "Worn temple blocks stand round pale desert paving.", "tags": ["day", "painted"], "in": ["materials", "nature"]},
+{"id": "key-pattern", "name": "Key Pattern", "about": "Stone blocks with a carved key pattern stand round an ivory floor.", "tags": ["day", "pixel", "painted"], "in": ["materials"]},
+{"id": "pixel-bamboo", "name": "Pixel Bamboo", "about": "Green bamboo in big pixels stands round a pale floor.", "tags": ["day", "pixel", "painted"], "in": ["retro", "nature"]},
+{"id": "lava-rock", "name": "Lava Rock", "about": "Dark paper boulders stand round an ash grey floor.", "tags": ["dark", "painted"], "in": ["materials", "nature"]},
+{"id": "high-contrast", "name": "High Contrast", "about": "Plain white walls stand round a black floor, so everything is easy to see.", "tags": ["dark", "flat", "neon"], "in": ["precision", "clean", "neon"]},
+{"id": "blue-reef", "name": "Blue Reef", "about": "Blue coral in big pixels stands round a pale sea green floor.", "tags": ["day", "pixel", "painted"], "in": ["nature"]},
+{"id": "rooftops", "name": "Rooftops", "about": "Clay roofs with a zinc gutter are seen from above at dusk.", "tags": ["dark", "painted"], "in": ["materials"]},
+{"id": "brass-works", "name": "Brass Works", "about": "Stamped brass plates stand round a dark workshop floor.", "tags": ["dark", "painted"], "in": ["materials"]},
+{"id": "neon-edge", "name": "Neon Edge", "about": "Dark glass walls have a tube of turquoise light let into them.", "tags": ["dark", "painted", "neon"], "in": ["neon"]},
+{"id": "plain-paper", "name": "Plain Paper", "about": "Quiet brown walls stand round a cream floor, with no shine.", "tags": ["day", "flat"], "in": ["clean", "cute"]},
+{"id": "harbor-wall", "name": "Harbor Wall", "about": "Painted blue bricks stand round a pale stone floor.", "tags": ["day", "painted"], "in": ["materials"]},
+{"id": "moon-base", "name": "Moon Base", "about": "White bolted panels with an orange line stand on grey moon dust.", "tags": ["day", "painted"], "in": ["materials", "clean"]},
+{"id": "graveyard", "name": "Graveyard", "about": "Grey cobbles in big pixels stand round a cold dark floor.", "tags": ["dark", "pixel", "painted"], "in": ["nature", "neon"]},
+{"id": "pebble-wall", "name": "Pebble Wall", "about": "A dry stone wall in big pixels stands round a soft green floor.", "tags": ["day", "pixel", "painted"], "in": ["materials"]},
+{"id": "red-planet", "name": "Red Planet", "about": "Dark blue solar panels with red dust blown over them stand on pale sand.", "tags": ["day", "painted"], "in": ["nature"]},
+{"id": "autumn-brick", "name": "Autumn Brick", "about": "Painted old bricks stand round a leaf brown floor.", "tags": ["day", "painted"], "in": ["materials", "nature"]},
+{"id": "windmill", "name": "Windmill", "about": "Blue green boards in big pixels stand round a cream floor.", "tags": ["day", "pixel", "painted"], "in": ["materials"]},
+{"id": "snow-field", "name": "Snow Field", "about": "Piled snow in big pixels stands round an icy blue floor.", "tags": ["day", "pixel", "painted"], "in": ["nature"]},
+{"id": "savanna", "name": "Savanna", "about": "Mud walls with straw and pole ends in them stand round dry trodden earth.", "tags": ["day", "painted"], "in": ["nature", "materials"]},
+{"id": "slate-garden", "name": "Slate Garden", "about": "Painted dark slate stands round a pale blossom floor.", "tags": ["day", "painted"], "in": ["nature", "clean"]},
+{"id": "pixel-timber", "name": "Pixel Timber", "about": "Wooden boards in big pixels stand round a cool slate floor.", "tags": ["dark", "pixel", "painted"], "in": ["retro", "materials"]},
+{"id": "iron-forge", "name": "Iron Forge", "about": "Six-sided basalt columns with melt between them throw a warm light on a dark floor.", "tags": ["dark", "painted"], "in": ["materials"]},
+{"id": "midnight", "name": "Midnight", "about": "Riveted dark steel with a thin brass edge gives little glare in long sessions.", "tags": ["dark", "painted"], "in": ["neon", "materials"]},
+{"id": "bog", "name": "Bog", "about": "Moss and thick roots stand round still black water.", "tags": ["dark", "painted"], "in": ["nature"]},
+{"id": "old-ruins", "name": "Old Ruins", "about": "Worn stone blocks in big pixels stand round a pale moss floor.", "tags": ["day", "pixel", "painted"], "in": ["materials"]},
+{"id": "bank-lines", "name": "Bank Lines", "about": "Faint lines at 45 and 22.5 degrees through the middle of every tile, for shots off a wall.", "tags": ["dark", "flat"], "in": ["precision"]},
+{"id": "bright-room", "name": "Bright Room", "about": "Black walls on a white floor, for a bright room or the sun on the screen.", "tags": ["day", "flat"], "in": ["precision"]},
+{"id": "clear-teams", "name": "Clear Teams", "about": "For colour-blind players. The two teams differ in lightness and in their marks: red has a bar, blue has a ring.", "tags": ["dark", "flat"], "in": ["precision"]},
+{"id": "exact-dark", "name": "Exact Dark", "about": "Tile lines and half tiles on a dark floor.", "tags": ["dark", "flat"], "in": ["precision"]},
+{"id": "exact-light", "name": "Exact Light", "about": "Tile lines and half tiles on a pale floor.", "tags": ["day", "flat"], "in": ["precision"]},
+{"id": "exact-plain", "name": "Exact Plain", "about": "No lines on the floor. Only true edges and centre points.", "tags": ["dark", "flat"], "in": ["precision"]},
+{"id": "half-dots", "name": "Half Dots", "about": "A dot at every half tile, and larger dots at the corners of the tiles.", "tags": ["dark", "flat"], "in": ["precision"]},
+{"id": "late-night", "name": "Late Night", "about": "Dim warm lines with little glare, for a dark room.", "tags": ["dark", "flat"], "in": ["precision"]},
+{"id": "outlines", "name": "Outlines", "about": "Everything is drawn as an outline and nothing is filled.", "tags": ["dark", "flat"], "in": ["precision"]},
+{"id": "thick-marks", "name": "Thick Marks", "about": "Thicker edges and larger marks for phones and small windows.", "tags": ["dark", "flat"], "in": ["precision"]},
+{"id": "touch-shapes", "name": "Touch Shapes", "about": "As calm as it can be. Every piece is the plain shape that your ball touches.", "tags": ["dark", "flat"], "in": ["precision"]}
+]}
