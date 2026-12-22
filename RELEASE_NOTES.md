@@ -1,10 +1,12 @@
 # Release notes
 
+## 1.1.0
+
+- A gallery you can play in: roll a ball in every pack.
+- "Put it on" in the gallery opens the game's textures page and puts the pack on. This needs version 1.1.0 of the script.
+- Paint your own: four colors, a live look, and a zip file with all nine pictures.
+- A guide and a start picture for drawing programs, and a form to send a pack in.
+
 ## 1.0.0
 
-The first release.
-
-- Forty packs of nine pictures each, with previews.
-- A description of what belongs where in each picture.
-- A check for sizes and for color blindness. One pack, Pixel Temple, is just under the mark: its red ball is hard to see on the floor for players without red cones.
-- A browser script with a shelf for your own packs, one press to put one on, and Undo. It shares packs as one line of text.
+The first release: forty packs, the browser script and a check for sizes and color blindness.

@@ -1,33 +1,39 @@
 # Flag texture packs
 
-Forty texture packs for the classic flag game. Each pack is nine pictures: walls and pieces, boosts, portals, splats and the gravity well.
+[![A ball rolls through five of the packs](media/film.webp)](https://opentaggames.github.io/flag-texture-packs/)
 
-![Five of the packs](previews/overview.webp)
+**[Open the gallery](https://opentaggames.github.io/flag-texture-packs/)**: roll a ball in each of the forty packs, put one on, or paint your own.
 
-## For players
+Forty looks for the classic flag game. Free to use and to change.
 
-The game loads a pack from web addresses, so the pictures must lie on a web host.
+![The gallery with a card for each pack](media/gallery.webp)
 
-1. Choose a pack in `previews/`.
-2. Put its nine pictures from `packs/` on an image host that lets other sites show them. The addresses must begin with https.
-3. Open the textures page of the game and paste one address into each box. Then press "Import Textures".
+## Put one on
 
-| Box | File |
-|---|---|
-| Tiles | tiles.png |
-| Speedpad, Speedpad (Red), Speedpad (Blue) | speedpad.png, speedpadred.png, speedpadblue.png |
-| Portal, Portal (Red), Portal (Blue) | portal.png, portalred.png, portalblue.png |
-| Splats | splats.png |
-| Gravity Well | gravitywell.png |
+1. The first time, add [Violentmonkey](https://violentmonkey.github.io/get-it/) to your browser and [install the script](https://opentaggames.github.io/flag-texture-packs/script/use-packs.user.js).
+2. Press "Put it on" on a pack in the gallery. The game's textures page opens and the script puts the pack on.
+3. Start a game.
 
-To put a pack on with one press instead of nine addresses, use the browser script in [script/](script/README.md).
+"Undo" brings your earlier textures back. The script also keeps a shelf for packs from elsewhere: [what it can do](script/README.md). Without the script, "Copy the nine addresses" works too.
 
-## For developers and pack makers
+## Paint your own in ten minutes
 
-- [FORMAT.md](FORMAT.md) says what belongs where in each picture.
-- `packs.json` lists the packs with a name, one sentence and tags.
-- `python3 tools/check.py packs/waffle` checks the sizes of a pack and whether red and blue stay apart for players with color blindness. It needs [Pillow](https://pypi.org/project/pillow/). Try it on your own pack.
+Choose four colors in [the gallery](https://opentaggames.github.io/flag-texture-packs/#paint) and download the pack. To draw your own walls and pieces, follow [these five steps](template/README.md).
+
+![The guide shows which piece lies where](docs/template/tiles-guide.png)
+
+## Send yours in
+
+[Open this form](https://github.com/OpenTagGames/flag-texture-packs/issues/new?template=new-pack.yml) and drop your zip file into it. You can also [send a change](CONTRIBUTING.md): nine pictures, one entry in `docs/packs.json`, done. The gallery builds itself from that file.
+
+## For developers
+
+- `python3 -m http.server` in `docs/` shows the gallery at port 8000.
+- `python3 tools/build.py` checks all packs, draws missing previews and updates the list in the script. It needs [Pillow](https://pypi.org/project/pillow/).
+- [FORMAT.md](FORMAT.md) says what belongs in each of the nine pictures.
+- `docs/` is the gallery page, with all packs in `docs/packs/`.
+- `docs/field.js` draws a map from the nine pictures alone. Copy it into your own project if you like.
 
 ## Licence
 
-[CC BY 4.0](LICENSE) for the pictures and texts, [MIT](script/LICENSE) for everything in `script/` and `tools/`. You may use and change the pictures when you name "Flag texture packs", link to this page and say what you changed. All pictures were drawn for this collection; no art of the game or of another pack is in them. This is an unofficial fan project.
+[CC BY 4.0](LICENSE) for pictures and texts: name "Flag texture packs", link to this page and say what you changed. [MIT](script/LICENSE) for all code. No art of the game or of another maker is in here. This is an unofficial fan project, not made by the makers of the game.

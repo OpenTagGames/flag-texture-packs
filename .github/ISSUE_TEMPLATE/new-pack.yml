@@ -1,0 +1,28 @@
+name: Send in a pack
+description: You painted a texture pack and want it in the gallery.
+title: "New pack: "
+labels: ["new pack"]
+body:
+  - type: input
+    id: name
+    attributes: { label: What is the pack called? }
+    validations: { required: true }
+  - type: input
+    id: about
+    attributes: { label: One sentence about it, placeholder: "Striped mint walls stand round a cream floor." }
+    validations: { required: true }
+  - type: input
+    id: maker
+    attributes: { label: Which maker name should we show? }
+    validations: { required: true }
+  - type: textarea
+    id: files
+    attributes: { label: Drop your zip file with the nine pictures here }
+    validations: { required: true }
+  - type: checkboxes
+    id: rights
+    attributes:
+      label: Your pictures
+      options:
+        - { label: "I made these pictures myself. Nothing in them comes from the game, another pack or a picture site.", required: true }
+        - { label: "Everybody may use and change them under CC BY 4.0, with my maker name.", required: true }

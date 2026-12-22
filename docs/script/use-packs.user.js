@@ -1,10 +1,14 @@
 // ==UserScript==
 // @name         Flag texture packs: my packs and one press import
 // @namespace    flag-texture-packs
-// @version      1.0.0
+// @version      1.1.0
 // @description  Keeps your texture packs on the game's textures page. When you press a pack, the script fills in the nine boxes and presses Import Textures for you.
 // @license      MIT
+// @homepageURL  https://opentaggames.github.io/flag-texture-packs/
+// @updateURL    https://opentaggames.github.io/flag-texture-packs/script/use-packs.user.js
+// @downloadURL  https://opentaggames.github.io/flag-texture-packs/script/use-packs.user.js
 // @match        https://tagpro.koalabeast.com/textures/
+// @match        https://opentaggames.github.io/flag-texture-packs/*
 // @run-at       document-idle
 // @noframes
 // @grant        none
@@ -15,7 +19,9 @@
      of text a friend sent you. When you press a pack, the script fills in the boxes and presses Import Textures for you. "Undo" puts your
      earlier textures back. "Previous" and "Next", or the left and right arrow keys, put one pack after the other on. A pack shows from
      your next game.
-   - It can also show a whole folder of packs that you or somebody else has put on a web host. See SETTINGS below.
+   - It shows the packs of the gallery above the game's own, and puts one on when you press "Put it on" in the gallery. A link to a pack on
+     any other page changes nothing until you press "Use ... now".
+   - In the gallery itself it only leaves a mark that says it is installed.
    What it keeps: your own packs (their names and addresses) and your two choices beside "Next", in this browser, on this page only
    (localStorage), and for Undo the nine addresses that stood in the boxes before, in this tab only (sessionStorage).
    What it does not do:
@@ -36,15 +42,53 @@
   ];
   /* =================================================================================================== */
 
-  /* ============================ SETTINGS, if you host a folder of packs ============================
-     HOST is the address of the folder and ends with a slash. In it lie packs/<folder>/<picture>.png and previews/<folder>.webp. The host must
-     allow other sites to read the pictures (Access-Control-Allow-Origin: *). HOSTED lists the packs: folder, name. Example:
-       const HOST = 'https://packs.example/';
-       const HOSTED = [['daylight', 'Daylight'], ['waffle', 'Waffle']]; */
-  const HOST = '';
-  const HOSTED = [];
-  /* =================================================================================================== */
-  const BASE = HOST || 'https://packs.example/', PACKS = HOST ? HOSTED : [];
+  /* The gallery: the address of the folder that holds packs/ and previews/. To use a folder of your own, change the address here and in the
+     @match line above. The host must allow other sites to read the pictures (Access-Control-Allow-Origin: *). */
+  const BASE = 'https://opentaggames.github.io/flag-texture-packs/', HOME = new URL(BASE).origin;
+  if (location.origin === HOME) { document.documentElement.dataset.packScript = '1.1.0'; return; }
+  /* folder and name of each pack. tools/build.py writes this list from packs.json */
+  const PACKS = [
+    ['mint-stripe', 'Mint Stripe'],
+    ['red-canyon', 'Red Canyon'],
+    ['ice-cave', 'Ice Cave'],
+    ['log-cabin', 'Log Cabin'],
+    ['eight-bit-brick', 'Eight Bit Brick'],
+    ['cut-grass', 'Cut Grass'],
+    ['night-garden', 'Night Garden'],
+    ['pixel-temple', 'Pixel Temple'],
+    ['daylight', 'Daylight'],
+    ['blue-slate', 'Blue Slate'],
+    ['pixel-glacier', 'Pixel Glacier'],
+    ['waffle', 'Waffle'],
+    ['amethyst', 'Pixel Amethyst'],
+    ['pink-pearl', 'Pink Pearl'],
+    ['circuit-board', 'Circuit Board'],
+    ['sandstone', 'Sandstone'],
+    ['key-pattern', 'Key Pattern'],
+    ['pixel-bamboo', 'Pixel Bamboo'],
+    ['lava-rock', 'Lava Rock'],
+    ['high-contrast', 'High Contrast'],
+    ['blue-reef', 'Blue Reef'],
+    ['rooftops', 'Rooftops'],
+    ['brass-works', 'Brass Works'],
+    ['neon-edge', 'Neon Edge'],
+    ['plain-paper', 'Plain Paper'],
+    ['harbor-wall', 'Harbor Wall'],
+    ['moon-base', 'Moon Base'],
+    ['graveyard', 'Graveyard'],
+    ['pebble-wall', 'Pebble Wall'],
+    ['red-planet', 'Red Planet'],
+    ['autumn-brick', 'Autumn Brick'],
+    ['windmill', 'Windmill'],
+    ['snow-field', 'Snow Field'],
+    ['savanna', 'Savanna'],
+    ['slate-garden', 'Slate Garden'],
+    ['pixel-timber', 'Pixel Timber'],
+    ['iron-forge', 'Iron Forge'],
+    ['midnight', 'Midnight'],
+    ['bog', 'Bog'],
+    ['old-ruins', 'Old Ruins'],
+  ];
 
   /* the boxes of the game's page, and the picture that belongs into each */
   const BOXES = { tiles: 'tiles', speedpad: 'speedpad', speedpadRed: 'speedpadred', speedpadBlue: 'speedpadblue', portal: 'portal', portalRed: 'portalred', portalBlue: 'portalblue', splats: 'splats', gravityWell: 'gravitywell' };
@@ -351,7 +395,7 @@
     const ours = document.createElement('div'), head = add(ours, 'div', { className: 'col-xs-12' });
     ours.id = 'flag-texture-packs';
     if (PACKS.length) {
-      add(head, 'h3', { textContent: 'Hosted packs' });
+      add(head, 'h3', { textContent: 'Flag texture packs' });
       add(head, 'p', { textContent: 'Press a pack to use it at once. Point at a pack to see it large.' });
     }
     for (const [folder, name] of PACKS) {
@@ -553,7 +597,7 @@
   }
 
   /* ---------- coming here with a pack behind the # ---------- */
-  function arrive() {
+  function arrive(first) {
     /* packs brought along in the address are shown first and only added when you say so */
     const brought = /^#take=(flag-packs:[\w-]+)$/.exec(location.hash);
     if (brought) { history.replaceState(history.state, '', location.pathname + location.search); fromLink(brought[1]); return true; }
@@ -565,8 +609,10 @@
     if (!name) { tell('This script does not know that pack.'); return true; }
     const values = ofPack(value);
     if (packOf(values)) cards.get(packOf(values)[0])?.scrollIntoView({ block: 'center' });
-    /* a link changes nothing by itself: it has to ask */
-    tell(`A link brought you here with the texture pack ${name}.`, { button: `Use ${name} now`, press: () => apply(values, name, null) });
+    /* only the gallery's own button puts a pack on at once: a link on any other page has to ask */
+    let from = ''; try { from = new URL(document.referrer).origin; } catch { /* no page sent the player */ }
+    if (first && from === HOME) apply(values, name, null);
+    else tell(`A link brought you here with the texture pack ${name}.`, { button: `Use ${name} now`, press: () => apply(values, name, null) });
     return true;
   }
 
@@ -575,11 +621,11 @@
     if (!whole) { if (/^#pack=/.test(location.hash)) tell('The game has changed its textures page, and this script cannot fill it in any more. Copy the addresses of the pack by hand.'); return; }
     shelf(); light(valuesNow());
     const note = readNote(), on = nameOf(valuesNow());
-    if (arrive()) return;
+    if (arrive(true)) return;
     if (choice.surprise && !note && surprise()) return;
     if (on) tell(`${on} is on. Start a game to see it.`, { back: note?.before ?? null });
   }
   /* the page writes your present textures into the boxes while it loads: wait until it has */
   if (document.readyState === 'complete') setTimeout(start); else addEventListener('load', () => setTimeout(start));
-  addEventListener('hashchange', () => { if (whole) arrive(); });
+  addEventListener('hashchange', () => { if (whole) arrive(false); });
 })();

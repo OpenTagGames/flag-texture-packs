@@ -16,7 +16,7 @@ Columns and rows are counted from 0.
 
 | Column, row | What |
 |---|---|
-| columns 0 to 11 | wall pieces of 20 pixels. Take `tiles.png` of a pack here as a pattern and paint over it |
+| columns 0 to 11 | wall pieces of 20 pixels. Take `docs/template/tiles-start.png` or `tiles.png` of a pack as a pattern and paint over it |
 | 12,0 and 13,0 | spike, gravity well (older place) |
 | 14,0 and 15,0 | red ball, blue ball. The game turns the ball, so paint no shadow |
 | 12,1 and 12,2 | bomb, used bomb |

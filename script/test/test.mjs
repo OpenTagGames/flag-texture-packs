@@ -4,9 +4,10 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { chromium } from 'playwright';
 
-const script = fs.readFileSync(new URL('../use-packs.user.js', import.meta.url), 'utf8');
+const script = fs.readFileSync(new URL('../../docs/script/use-packs.user.js', import.meta.url), 'utf8');
 const html = fs.readFileSync(process.env.PAGE ?? new URL('./page.html', import.meta.url), 'utf8');
 const URL_ = script.match(/@match\s+(\S+)/)[1];
+const GALLERY = script.match(/const BASE = '([^']+)'/)[1];
 const DOT = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==', 'base64');
 const NINE = ['tiles', 'speedpad', 'speedpadred', 'speedpadblue', 'portal', 'portalred', 'portalblue', 'splats', 'gravitywell'];
 const addresses = (dir) => NINE.map((n) => `https://pictures.example/${dir}/${n}.png`);
@@ -15,12 +16,12 @@ assert.ok(!/innerHTML|outerHTML|insertAdjacentHTML|document\.write/.test(script)
 assert.ok(!/fetch\(|XMLHttpRequest|sendBeacon|WebSocket|document\.cookie/.test(script), 'it sends nothing and reads no cookie');
 
 const browser = await chromium.launch();
-async function open(code = script, hash = '') {
+async function open(code = script, hash = '', referer = undefined) {
   const page = await browser.newPage(), errors = [];
   page.on('pageerror', (e) => errors.push(String(e)));
   await page.route('**/*', (r) => (r.request().url().split('#')[0] === URL_ ? r.fulfill({ contentType: 'text/html', body: html })
     : r.request().resourceType() === 'image' ? r.fulfill({ contentType: 'image/png', body: DOT, headers: { 'access-control-allow-origin': '*' } }) : r.abort()));
-  await page.goto(URL_ + hash, { waitUntil: 'load' });
+  await page.goto(URL_ + hash, { waitUntil: 'load', referer });
   await page.addScriptTag({ content: code });
   await page.waitForTimeout(200);
   return { page, errors, boxes: () => page.evaluate(() => ['tiles', 'speedpad', 'speedpadRed', 'speedpadBlue', 'portal', 'portalRed', 'portalBlue', 'splats', 'gravityWell'].map((i) => document.getElementById(i).value)) };
@@ -36,7 +37,7 @@ async function addPack(page, name, dir) {
 try {
   {
     const { page, errors, boxes } = await open();
-    assert.equal(await page.getByText('Hosted packs').count(), 0, 'no empty shelf of hosted packs');
+    assert.ok(await page.getByText('Flag texture packs').count(), 'the packs of the gallery are there');
     await addPack(page, 'Blue walls', 'blue');
     await page.getByRole('button', { name: 'Use Blue walls now' }).click();
     await says(page, 'Blue walls is on.');
@@ -51,16 +52,18 @@ try {
     assert.deepEqual(errors, []);
     await page.close();
   }
-  {
-    const code = script.replace("const HOST = '';", "const HOST = 'https://packs.example/';").replace('const HOSTED = [];', "const HOSTED = [['waffle', 'Waffle']];");
-    assert.notEqual(code, script);
-    const { page, errors, boxes } = await open(code, '#pack=waffle');
-    await says(page, 'A link brought you here with the texture pack Waffle.');
-    assert.ok(!(await boxes()).join().includes('packs.example'), 'a link changes nothing by itself');
-    await page.getByRole('button', { name: 'Use Waffle now' }).click();
-    await says(page, 'Waffle is on.');
-    assert.equal((await boxes())[8], 'https://packs.example/packs/waffle/gravitywell.png');
+  for (const gallery of [false, true]) {
+    const { page, errors, boxes } = await open(script, '#pack=waffle', gallery ? GALLERY : undefined);
+    if (gallery) await says(page, 'Waffle is on.');
+    else {
+      await says(page, 'A link brought you here with the texture pack Waffle.');
+      assert.ok(!(await boxes()).join().includes('waffle'), 'a link from elsewhere changes nothing by itself');
+      await page.getByRole('button', { name: 'Use Waffle now' }).click();
+      await says(page, 'Waffle is on.');
+    }
+    assert.equal((await boxes())[8], `${GALLERY}packs/waffle/gravitywell.png`);
     assert.deepEqual(errors, []);
+    await page.close();
   }
   console.log('All tests passed.');
 } finally { await browser.close(); }

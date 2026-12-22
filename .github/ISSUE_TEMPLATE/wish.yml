@@ -1,0 +1,9 @@
+name: Wish for a pack
+description: A look you miss.
+title: "Wish: "
+labels: ["wish"]
+body:
+  - type: textarea
+    id: wish
+    attributes: { label: What should it look like?, description: Colors and mood help. Please link no pictures of other games. }
+    validations: { required: true }
