@@ -1,0 +1,11 @@
+# Contributing
+
+Thank you for helping. Everybody is welcome, also with a first change.
+
+1. Found a fault? Open an issue and say what you did, what you saw and what you expected.
+2. A large change? Open an issue first, so that nobody works for nothing.
+3. Add nine pictures in a folder of their own under `packs/`, a preview, and one entry to `packs.json`.
+4. Add only pictures you made yourself. Nothing from the game, other packs or picture sites.
+5. Run `python3 tools/check.py packs/<your pack>` before you send a pack, and `npm test` in `script/` before you change the script. The script sends nothing, reads no cookie and loads no other script; keep it so.
+6. Your change is shared under the licence of the part you change: CC BY 4.0 for pictures, MIT for code.
+7. Your commits show your name and email address to everybody. Use the ones you want to show.

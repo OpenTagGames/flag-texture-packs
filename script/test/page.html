@@ -1,0 +1,18 @@
+<!doctype html>
+<!-- A stand-in for the game's textures page, written for the test: the nine boxes, the button and the message. Nothing of the real page is in it. -->
+<html lang="en"><meta charset="utf-8"><title>Test page</title>
+<div id="textures"><div id="texture-list"><div class="texture-choice" data-name="Plain"><div class="name">Plain</div></div></div></div>
+<div id="custom">
+  <input id="tiles"><input id="speedpad"><input id="speedpadRed"><input id="speedpadBlue"><input id="portal">
+  <input id="portalRed"><input id="portalBlue"><input id="splats"><input id="gravityWell">
+  <button id="custom-textures-btn">Import Textures</button><div class="form-status"></div>
+</div>
+<script type="application/json" id="texture-pack-data">[]</script>
+<script>
+  document.getElementById('custom-textures-btn').onclick = () => {
+    const s = document.querySelector('.form-status'), first = document.getElementById('tiles').value;
+    s.textContent = 'Testing...';
+    setTimeout(() => { s.textContent = first.includes('broken') ? 'Error with Tiles' : 'Texture pack saved!'; }, 50);
+  };
+</script>
+</html>
