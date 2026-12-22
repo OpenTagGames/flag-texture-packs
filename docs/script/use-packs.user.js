@@ -1,14 +1,13 @@
 // ==UserScript==
 // @name         Flag texture packs
 // @namespace    flag-texture-packs
-// @version      1.3.0
-// @description  Puts texture packs and mixes from the gallery on with one press, and lets you change them from a small strip in the game.
+// @version      1.3.1
+// @description  Puts texture packs and mixes from the gallery on with one press, on the game's own textures page. It never runs inside a game.
 // @license      MIT
 // @homepageURL  https://opentaggames.github.io/flag-texture-packs/
 // @updateURL    https://opentaggames.github.io/flag-texture-packs/script/use-packs.user.js
 // @downloadURL  https://opentaggames.github.io/flag-texture-packs/script/use-packs.user.js
 // @match        https://tagpro.koalabeast.com/textures/
-// @match        https://*.koalabeast.com/game*
 // @match        https://opentaggames.github.io/flag-texture-packs/*
 // @run-at       document-start
 // @noframes
@@ -21,10 +20,6 @@
 
 /* What this script does:
    - In the gallery: "Put it on" is kept here in the script, with your favorites and saved mixes. The page shows what is on.
-   - In a game: when the page opens, the script hands the game the pictures of what is on, before the game reads them. A small button, or a
-     key you choose, opens a strip: favorites, categories, single pieces, "Surprise me" and "Back to mine". A change shows from the next game,
-     because the game reads its pictures only once. If a picture does not come in time, the game shows your own textures.
-   - "Back to mine": the script lets your own textures of the game through again. It never changes them.
    - On the game's textures page: "My packs", a shelf for your own packs: save the textures you use now, paste the addresses of pictures,
      or take packs from a line of text a friend sent you. There the script fills in the boxes and presses Import Textures for you.
    What it keeps, in your browser only: what is on, favorites, saved mixes, the key, the list of packs (in the script's own store); your own
@@ -220,14 +215,14 @@ function surpriseMix(packs, pool) {
 
   /* ---------- in the gallery: the page asks, the script keeps ---------- */
   function inGallery() {
-    const tell = () => { const on = getOn(); window.postMessage({ flagPacks: 'script', state: JSON.stringify({ version: '1.3.0', on: on ? mixText(on) : '', liked: getLiked() }) }, location.origin); };
+    const tell = () => { const on = getOn(); window.postMessage({ flagPacks: 'script', state: JSON.stringify({ version: '1.3.1', on: on ? mixText(on) : '', liked: getLiked() }) }, location.origin); };
     window.addEventListener('message', (e) => {
       if (e.origin !== location.origin || e.data?.flagPacks !== 'page') return; const { ask, value } = e.data;
       if (ask === 'wear') { const ids = readMix(value); if (ids) setOn(ids); } else if (ask === 'back') setOn(null);
       else if (ask === 'liked') { try { const l = JSON.parse(value); put('liked', { packs: strings(l.packs), mixes: strings(l.mixes) }); } catch { return; } } else if (ask !== 'state') return;
       tell();
     });
-    onChange(tell); renewList(true); document.documentElement.dataset.packScript = '1.3.0'; tell();
+    onChange(tell); renewList(true); document.documentElement.dataset.packScript = '1.3.1'; tell();
   }
   if (PAGES.some((page) => location.href.startsWith(page))) { inGallery(); return; }
 
@@ -235,30 +230,6 @@ function surpriseMix(packs, pool) {
   const NINE = ['tiles', 'speedpad', 'speedpadred', 'speedpadblue', 'portal', 'portalred', 'portalblue', 'splats', 'gravitywell'];
   const once = new Map(), pictureOf = (src) => { if (!once.has(src)) { once.set(src, getPicture(src)); once.get(src).catch(() => once.delete(src)); } return once.get(src); };
   async function tilesOf(ids) { const pics = await Promise.all(ids.slice(0, IN_TILES).map((id) => pictureOf(pictureAt(BASE, id, 'tiles')))); return pics.every((p) => p === pics[0]) ? pics[0] : layTiles(pics); }
-  function inGame() {
-    const on = getOn(), at = on && mixAddresses(BASE, on), met = new Set();
-    const inTime = (work) => Promise.race([work, new Promise((_, no) => { setTimeout(() => no(new Error('too slow')), 8000); })]);
-    const laid = async (ids) => { const sheet = await tilesOf(ids); return URL.createObjectURL(await new Promise((ok, no) => { sheet.toBlob((b) => (b ? ok(b) : no(new Error('no picture'))), 'image/png'); })); };
-    /* all nine or none: a game half in one look would be worse than none */
-    const ready = on && inTime(Promise.all([whole(on.slice(0, IN_TILES)) ? pictureOf(at[0]).then(() => at[0]) : laid(on), ...at.slice(1).map((src) => pictureOf(src).then(() => src))])); ready?.catch(() => {});
-    async function lay(img, src, work) {
-      /* without an address the game waits for the picture */
-      met.add(img); img.removeAttribute('src'); img.crossOrigin = 'anonymous';
-      try { img.src = await work; } catch { img.src = src.split('#mix=')[0]; }
-    }
-    const look = () => {
-      for (const img of document.querySelectorAll('#assets img')) {
-        if (met.has(img)) continue; const src = img.getAttribute('src') ?? '', name = [img.id, (img.dataset.original ?? '').split(/[?#]/)[0].split('/').pop().replace(/\.png$/, '')].map((n) => n.toLowerCase()), n = NINE.findIndex((f) => name.includes(f));
-        if (!src || n < 0) continue;
-        /* the game's own setting may hold a mix as well */
-        const own = src.includes('#mix=') ? readMix(src.split('#mix=')[1], IN_TILES) : null;
-        if (on) lay(img, src, ready.then((all) => all[n])); else if (own) lay(img, src, inTime(laid(own)));
-      }
-    };
-    const watch = new MutationObserver(look); watch.observe(document, { childList: true, subtree: true }); look();
-    document.addEventListener('DOMContentLoaded', () => { look(); watch.disconnect(); });
-  }
-
   /* a pack on the small map */
   async function sceneOf(canvas, ids) {
     canvas.width = 640; canvas.height = 400; const at = mixAddresses(BASE, ids), pics = await Promise.all([tilesOf(ids), ...at.slice(1).map(pictureOf)]), g = canvas.getContext('2d');
@@ -274,78 +245,7 @@ function surpriseMix(packs, pool) {
     if (part.k === 'walls') { for (let n = 0; n < 9; n++) g.drawImage(s, 520, 160, 40, 40, (n % 3) * 40, Math.floor(n / 3) * 40, 40, 40); for (const [c, r, x, y] of HILL) g.drawImage(s, c, r, 20, 20, x, y, 20, 20); } else if (part.files) { const size = part.k === 'splats' ? 120 : 40; g.drawImage(s, 0, 0, size, size, 0, 0, 120, 120); } else g.drawImage(s, ...SPOTS[part.k], 40, 40, 0, 0, 120, 120);
   }
 
-  /* ---------- in a game: the strip ---------- */
-  function gameStrip() {
-    const make = (to, tag, more = {}) => to.appendChild(Object.assign(document.createElement(tag), more));
-    const host = document.createElement('div'), root = host.attachShadow({ mode: 'open' }); host.id = 'flag-texture-packs';
-    make(root, 'style', { textContent: `
-      :host { all: initial; } [hidden] { display: none !important; } * { box-sizing: border-box; }
-      button, select, input { font: 600 15px/1.2 system-ui, sans-serif; min-height: 38px; padding: 6px 12px; border: 1px solid #44505a; border-radius: 9px; background: #28313a; color: #eef2f4; } button { cursor: pointer; } button:hover { background: #34404b; }
-      :focus-visible { outline: 3px solid #fff; outline-offset: 1px; }
-      .open { position: fixed; z-index: 2147482000; right: 10px; top: 50%; width: 44px; height: 44px; padding: 8px; opacity: .65; } .open:hover, .open:focus-visible { opacity: 1; } .open svg { display: block; width: 100%; height: 100%; }
-      .panel { position: fixed; z-index: 2147482001; left: 50%; bottom: 10px; transform: translateX(-50%); width: min(1180px, calc(100vw - 20px)); padding: 10px; border: 1px solid #44505a; border-radius: 14px; background: #0e1114f2; color: #eef2f4; font: 15px/1.35 system-ui, sans-serif; }
-      .row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; } .row + .strip { margin-top: 8px; } .say { flex: 1 1 200px; } .main { background: #f2b84b; border-color: #f2b84b; color: #1c1404; } .main:hover { background: #ffcb66; }
-      .strip { display: flex; gap: 8px; overflow-x: auto; padding: 3px 3px 8px; min-height: 124px; align-items: flex-start; }
-      .card { position: relative; flex: none; width: 152px; } .card.small { width: 104px; } .pick { display: block; width: 100%; padding: 5px; } .pick[aria-pressed=true] { border-color: #f2b84b; box-shadow: 0 0 0 1px #f2b84b; }
-      .pick img, .pick canvas { display: block; width: 100%; aspect-ratio: 8 / 5; border-radius: 5px; background: #12171b; } .small canvas { width: 60px; aspect-ratio: 1; margin: 0 auto; } .pick span { display: block; margin-top: 5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 14px; } .pick .by { margin: 0; color: #a9b4bc; font-weight: 400; min-height: 18px; }
-      .star { position: absolute; top: 9px; right: 9px; width: 34px; min-height: 34px; padding: 0; font-size: 20px; background: #0e1114d9; } .star[aria-pressed=true] { color: #f2b84b; } input[type=search] { width: 150px; }
-      @media (max-width: 600px) { .say { flex-basis: 100%; } select { flex: 1; min-width: 0; } }` });
-    const NS = 'http://www.w3.org/2000/svg', open = make(root, 'button', { className: 'open', type: 'button' }), svg = open.appendChild(document.createElementNS(NS, 'svg')); svg.setAttribute('viewBox', '0 0 24 24');
-    for (const [x, y, c] of [[1, 1, '#f2b84b'], [13, 1, '#e5484d'], [1, 13, '#3f8cff'], [13, 13, '#4e8f6a']]) { const q = svg.appendChild(document.createElementNS(NS, 'rect')); for (const [k, v] of Object.entries({ x, y, width: 10, height: 10, rx: 2, fill: c })) q.setAttribute(k, v); }
-    const panel = make(root, 'div', { className: 'panel', hidden: true }), top = make(panel, 'div', { className: 'row' }), strip = make(panel, 'div', { className: 'strip' }), foot = make(panel, 'div', { className: 'row' });
-    panel.setAttribute('role', 'dialog'); panel.setAttribute('aria-label', 'Texture packs');
-    const choice = (label, list) => { const s = make(top, 'select'); s.setAttribute('aria-label', label); for (const [value, textContent] of list) make(s, 'option', { value, textContent }); return s; };
-    const part = choice('What to change', [['all', 'Whole pack'], ...PARTS.map((p) => [p.k, p.name])]), kind = choice('Category', [['liked', 'Favorites'], ['all', 'All packs'], ...LIST.categories]);
-    const find = make(top, 'input', { type: 'search', placeholder: 'Pack or maker' }); find.setAttribute('aria-label', 'Find a pack or its maker');
-    const press = (to, textContent, onclick, className = '') => make(to, 'button', { type: 'button', textContent, className, onclick: (e) => { onclick(e); e.currentTarget?.blur(); } });
-    press(top, 'Surprise me', () => { const some = LIST.packs.filter((p) => getLiked().packs.includes(p.id)); wear(surpriseMix(LIST.packs, kind.value === 'liked' && some.length > 1 ? some : LIST.packs)); });
-    press(top, 'Back to mine', () => { setOn(null); show(); });
-    const love = press(top, '', () => { const on = getOn(); if (on) like(mixText(on)); }), say = make(foot, 'span', { className: 'say' }); say.setAttribute('role', 'status');
-    const key = press(foot, '', () => { waiting = true; key.textContent = 'Press the new key'; }), side = press(foot, '', () => { put('hidden', !get('hidden', false)); show(); });
-    make(foot, 'a', { href: BASE, target: '_blank', rel: 'noopener', textContent: 'Gallery', style: 'color:#f2b84b' }); press(foot, 'Close', () => toggle(false));
-    let waiting = false; const started = get('on', ''), theKey = () => { const k = get('key', null); return typeof k?.code === 'string' ? k : { code: 'Backslash', name: '\\' }; };
-    function like(text) { const l = getLiked(), box = text.includes('.') ? 'mixes' : 'packs'; l[box] = l[box].includes(text) ? l[box].filter((x) => x !== text) : [text, ...l[box]]; put('liked', { packs: l.packs, mixes: l.mixes }); show(); }
-    function wear(ids) { setOn(ids); show(); }
-    function choose(ids) { if (part.value === 'all') return wear(ids); const now = getOn() ?? PARTS.map(() => (byId.has('_classic') ? '_classic' : LIST.packs[0].id)); now[PARTS.findIndex((p) => p.k === part.value)] = ids[0]; return wear(now); }
-    /* pictures load only for cards in view */
-    const near = new IntersectionObserver((all) => all.forEach((e) => { if (e.isIntersecting) { near.unobserve(e.target); e.target.draw().catch(() => e.target.remove()); } }), { root: strip, rootMargin: '0px 200px' });
-    let drawn = '';
-    function card(ids, name, by) {
-      const small = part.value !== 'all', c = make(strip, 'div', { className: small ? 'card small' : 'card' }), b = make(c, 'button', { className: 'pick', type: 'button', title: by ? `${name} by ${by}` : name }), pack = byId.get(ids[0]), text = mixText(ids);
-      if (!small && whole(ids) && pack.row >= 0) { const i = make(b, 'img', { alt: '' }); c.draw = async () => { i.src = `${BASE}previews/${pack.id}.webp`; }; i.onerror = () => c.remove(); } else { const v = make(b, 'canvas'); c.draw = () => (small ? pieceOf(v, PARTS.find((p) => p.k === part.value), pack) : sceneOf(v, ids)); }
-      make(b, 'span', { textContent: name }); make(b, 'span', { className: 'by', textContent: by }); b.onclick = () => { choose(ids); b.blur(); }; c.ids = ids;
-      if (!small) { const s = make(c, 'button', { className: 'star', type: 'button', onclick: () => { like(text); s.blur(); } }); c.star = s; s.setAttribute('aria-label', `Favorite: ${name}`); } near.observe(c);
-    }
-    function show() {
-      const on = getOn(), liked = getLiked(), now = get('on', ''), n = PARTS.findIndex((p) => p.k === part.value), text = find.value.trim().toLowerCase();
-      const which = [part.value, kind.value, text, kind.value === 'liked' ? JSON.stringify(liked) : ''].join('|');
-      if (which !== drawn) {
-        drawn = which; near.disconnect(); strip.replaceChildren(); strip.scrollLeft = 0;
-        if (kind.value === 'liked' && n < 0 && !text) liked.mixes.forEach((m, i) => { const ids = readMix(m); if (ids.every((id) => byId.has(id))) card(ids, `Mix ${liked.mixes.length - i}`, ''); });
-        for (const p of LIST.packs) if ((kind.value === 'all' || (kind.value === 'liked' ? liked.packs.includes(p.id) : p.in.includes(kind.value))) && `${p.name} ${p.maker}`.toLowerCase().includes(text)) card(PARTS.map(() => p.id), p.name, p.maker);
-        if (!strip.children.length) make(strip, 'p', { textContent: kind.value === 'liked' && !text ? 'No favorites yet. Choose "All packs" and press a star.' : 'No pack fits.' });
-      }
-      for (const c of strip.children) if (c.ids) { const t = mixText(c.ids); c.firstChild.setAttribute('aria-pressed', String(n < 0 ? t === now : on?.[n] === c.ids[0])); if (c.star) { const yes = liked.packs.includes(t) || liked.mixes.includes(t); c.star.textContent = yes ? '\u2605' : '\u2606'; c.star.setAttribute('aria-pressed', String(yes)); } }
-      say.textContent = `${on ? `${titleOf(on)} is on.` : 'Your own textures of the game are on.'}${now === started ? '' : ' You see it from the next game.'}`;
-      love.hidden = !on; love.textContent = on && (liked.packs.includes(now) || liked.mixes.includes(now)) ? '\u2605 Favorite' : '\u2606 Favorite';
-      key.textContent = `Key: ${theKey().name}`; side.textContent = get('hidden', false) ? 'Show the button' : 'Hide the button'; open.hidden = get('hidden', false); open.title = `Texture packs (${theKey().name})`; open.setAttribute('aria-label', open.title);
-    }
-    function toggle(to = panel.hidden) { panel.hidden = !to; waiting = false; if (to) show(); else root.activeElement?.blur(); }
-    open.onclick = () => { toggle(); open.blur(); }; part.onchange = kind.onchange = (e) => { show(); e.target.blur(); }; find.oninput = show;
-    strip.addEventListener('wheel', (e) => { if (Math.abs(e.deltaY) > Math.abs(e.deltaX)) { e.preventDefault(); strip.scrollLeft += e.deltaY; } }, { passive: false });
-    const l = getLiked(); if (!l.packs.length && !l.mixes.length) kind.value = 'all';
-    /* what is typed into the search box is not for the game */
-    for (const type of ['keydown', 'keyup', 'keypress']) host.addEventListener(type, (e) => { if (root.activeElement?.tagName === 'INPUT') e.stopPropagation(); });
-    window.addEventListener('keydown', (e) => {
-      const typing = (root.activeElement ?? document.activeElement)?.matches?.('input, textarea, select, [contenteditable]');
-      if (waiting) { e.preventDefault(); e.stopImmediatePropagation(); if (['Shift', 'Control', 'Alt', 'Meta'].includes(e.key)) return; waiting = false; if (e.key !== 'Escape') put('key', { code: e.code, name: e.key === ' ' ? 'Space' : e.key.length === 1 ? e.key.toUpperCase() : e.key }); show(); return; }
-      if (e.key === 'Escape' && !panel.hidden) { toggle(false); return; }
-      if (e.code === theKey().code && !typing && !e.ctrlKey && !e.metaKey && !e.altKey && !e.repeat) { e.preventDefault(); e.stopImmediatePropagation(); toggle(); }
-    }, true);
-    onChange(() => { if (!panel.hidden) show(); });
-    const place = () => { document.body.append(host); show(); }; if (document.body) place(); else document.addEventListener('DOMContentLoaded', place);
-  }
-  if (/^\/game(\/|$)/.test(location.pathname)) { inGame(); gameStrip(); renewList(); return; }
+  renewList();
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', texturesPage); else texturesPage();
 
   function texturesPage() {

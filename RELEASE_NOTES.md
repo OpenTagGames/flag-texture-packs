@@ -1,5 +1,10 @@
 # Release notes
 
+## 1.3.1
+
+- The script does not run inside a game any more. In 1.3.0 it changed pictures there, and the game answered with a warning about scripts. It works on the game's textures page only, as in the versions before.
+- A mix of tiles from several packs shows the tiles of the pack that gives the walls.
+
 ## 1.3.0
 
 - A mixer: click a piece on the field and take it from any pack. With "Surprise me", "Undo", a link that holds the mix, and a download that names each maker.

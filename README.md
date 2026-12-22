@@ -17,7 +17,7 @@ Click a wall, a boost, a flag or any other piece on the field. A strip shows tha
 1. The first time, follow the two steps under the field in the gallery: add an extension that runs small scripts, and [install our script](https://opentaggames.github.io/flag-texture-packs/script/use-packs.user.js). Then the page says "Ready".
 2. Press "Put it on". That is all: the pack shows from your next game.
 
-In a game, press `\` or the small button with four colors. A strip opens with your favorites, all packs by category, single pieces to mix, "Surprise me" and "Back to mine", which gives you the game's own textures again. New packs arrive by themselves. [What the script does and keeps](script/README.md).
+The script works on the game's own textures page only and never runs inside a game. There every pack of the gallery has a card: one press puts it on.
 
 Without the script, "Copy the nine addresses" works for a single pack.
 
