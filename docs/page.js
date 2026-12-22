@@ -18,7 +18,7 @@ let W = 0, H = 0, S = 40, whole = false, down = 0, cx = 0, cy = 0, before = 0, s
 function size() { const d = Math.min(2, devicePixelRatio || 1); W = canvas.width = Math.round(canvas.clientWidth * d); H = canvas.height = Math.round(canvas.clientHeight * d); 
   if (!field) return;
   /* the whole map between the title and the buttons; on a small screen the camera follows the ball instead */
-  const top = 100 * d, bottom = 128 * d, fit = Math.min((W - 32 * d) / field.w, (H - top - bottom) / field.h);
+  const top = 16 * d, bottom = 128 * d, fit = Math.min((W - 32 * d) / field.w, (H - top - bottom) / field.h);
   whole = fit >= 15 * d; S = whole ? Math.min(fit, 56 * d) : 34 * d; down = whole ? (bottom - top) / 2 / S : 0; frame(before, true);
 }
 new ResizeObserver(size).observe(canvas);

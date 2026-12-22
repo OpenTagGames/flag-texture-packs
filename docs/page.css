@@ -11,9 +11,9 @@ button:hover { background: #34404b; }
 button.main { background: var(--main); border-color: var(--main); color: #1c1404; font-weight: 700; }
 button.main:hover { background: #ffcb66; }
 :focus-visible { outline: 3px solid #fff; outline-offset: 2px; }
-.stage { position: relative; height: min(88vh, 1000px); min-height: 480px; overflow: hidden; }
+.stage { position: relative; height: min(calc(88vh - 48px), 1000px); min-height: 480px; overflow: hidden; }
 #field { display: block; width: 100%; height: 100%; touch-action: none; }
-.over { position: absolute; inset: 0; pointer-events: none; display: flex; flex-direction: column; justify-content: space-between; padding: 12px clamp(16px, 4vw, 48px); }
+.over { position: absolute; inset: 0; pointer-events: none; display: flex; flex-direction: column; justify-content: flex-end; padding: 12px clamp(16px, 4vw, 48px); }
 .over button { pointer-events: auto; }
 .title { align-self: flex-start; background: #0e1114e0; padding: 10px 16px; border-radius: 14px; }
 .now { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; align-self: center; margin-top: auto; background: #0e1114e0; padding: 10px; border-radius: 14px; justify-content: center; }
@@ -38,3 +38,8 @@ footer { padding-top: 48px; }
 dialog { background: var(--card); color: var(--text); border: 1px solid #44505a; border-radius: 16px; max-width: 560px; width: calc(100vw - 32px); padding: 24px; }
 dialog::backdrop { background: #000a; }
 dialog li, dialog p { margin: 10px 0; }
+.bar { position: sticky; top: 0; z-index: 5; display: flex; gap: 14px; align-items: center; height: 48px; padding: 0 16px; background: #191e23; border-bottom: 1px solid #2c343b; }
+.bar h1 { flex: none; margin: 0; font-size: 18px; line-height: 1.2; } .bar p { margin: 0; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 15px; color: #a9b4bc; }
+.bar .code { flex: none; display: flex; gap: 8px; align-items: center; min-height: 44px; margin-left: auto; color: #eef2f4; text-decoration: none; font-size: 15px; white-space: nowrap; } .bar .code:hover { color: #f2b84b; }
+#pages { display: flex; flex-wrap: wrap; gap: 0 20px; margin-top: 24px; padding: 10px 0 0; border-top: 1px solid #2c343b; font-size: 15px; } #pages a { color: #a9b4bc; padding: 10px 0; } #pages [aria-current] { color: #eef2f4; }
+@media (max-width: 600px) { .bar { padding: 0 12px; } .bar h1 { font-size: 16px; } .bar p { display: none; } }
