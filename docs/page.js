@@ -281,7 +281,7 @@ function drop(id) {
 }
 
 /* ---------- the browser script: it holds what is on, the favorites and the saved mixes, for this page and for the game ---------- */
-const script = { version: '', on: '' }, WISH = 'flag-packs-wish', TRY = 'flag-packs-try';
+const GAME = 'https://tagpro.koalabeast.com/textures/', script = { version: '', on: '' }, WISH = 'flag-packs-wish', TRY = 'flag-packs-try';
 const note = (key, value) => { try { if (value === undefined) return sessionStorage.getItem(key) ?? ''; if (value) sessionStorage.setItem(key, value); else sessionStorage.removeItem(key); } catch { /* then the wish is forgotten */ } return ''; };
 const ask = (what, value = '') => window.postMessage({ flagPacks: 'page', ask: what, value }, location.origin);
 addEventListener('message', (e) => {
@@ -290,7 +290,7 @@ addEventListener('message', (e) => {
   /* the first time, what this browser kept without the script goes into it; from then on the script's list counts */
   if (start && (!s.liked.sent || !liked.sent) && (liked.packs.size || liked.mixes.length)) { for (const id of s.liked.packs) if (byId.has(id)) liked.packs.add(id); liked.mixes = [...new Set([...liked.mixes, ...s.liked.mixes])]; keepLiked(); }
   else { liked.packs = new Set(s.liked.packs.filter((id) => byId.has(id))); liked.mixes = s.liked.mixes.filter((m) => readMix(m)?.every((id) => byId.has(id))); liked.sent = true; keepLiked(false); }
-  const wish = note(WISH); if (wish) { note(WISH, null); ask('wear', wish); } note(TRY, null);
+  const wish = note(WISH); if (wish) { note(WISH, null); if (readMix(wish)) { wear(readMix(wish)); $('wish').hidden = false; $('wish').textContent = 'The script is there. Now press Put it on.'; } } note(TRY, null);
   setup(); stars(); savedMixes(); sift();
 });
 const isNew = (v) => { const [a, b] = v.split('.').map(Number); return a > 1 || (a === 1 && b >= 3); };
@@ -298,9 +298,9 @@ function setup() {
   const old = document.documentElement.dataset.packScript ?? '', ready = !!script.version && isNew(script.version); $('setup').dataset.state = ready ? 'ready' : 'none'; $('steps').hidden = ready; $('ready').hidden = !ready;
   if (ready) { const ids = script.on ? readMix(script.on) : null, there = ids?.every((id) => byId.has(id)); $('on-now').textContent = there ? `${ids.every((id) => id === ids[0]) ? nameOf(ids[0]) : 'Your mix'} is on. You see it from your next game.` : 'Your own textures of the game are on.'; $('back').hidden = !script.on; }
   else if (old) $('setup-title').textContent = 'Install the new version of the script once';
-  const same_ = ready && script.on === mixText(look); $('wear').textContent = same_ ? 'It is on' : 'Put it on'; $('wear').disabled = same_;
+  $('wear').textContent = ready && script.on === mixText(look) ? 'Put it on again' : 'Put it on';
 }
-$('back').onclick = () => ask('back');
+$('back').onclick = () => { ask('back'); open(GAME, '_blank'); };
 $('get').href = /firefox/i.test(navigator.userAgent) ? 'https://addons.mozilla.org/firefox/addon/violentmonkey/' : 'https://www.tampermonkey.net/'; $('allow').hidden = /firefox/i.test(navigator.userAgent);
 /* back from installing: the script starts with the page, so the page loads itself once more */
 $('install').onclick = () => note(TRY, 'yes');
@@ -308,7 +308,9 @@ const again = () => { if (note(TRY) === 'yes' && !script.version && document.vis
 addEventListener('focus', () => setTimeout(again, 400)); document.addEventListener('visibilitychange', () => setTimeout(again, 400));
 $('check').onclick = () => { note(TRY, 'looked'); location.reload(); };
 function putOn(ids) {
-  if (ids.includes(MINE)) return; if (script.version && isNew(script.version)) { ask('wear', mixText(ids)); return; }
+  if (ids.includes(MINE)) return;
+  /* the game's own textures page saves the pack: there the script fills in the nine boxes and presses Import Textures. Only what is saved there is sure to be seen in a game */
+  if (script.version && isNew(script.version)) { const name = ids.every((id) => id === ids[0]) ? nameOf(ids[0]) : 'Your mix'; $('on-now').textContent = `${name} is being saved on the game's textures page, in the other tab.`; if (!open(`${GAME}#mix=${mixText(ids)}`, '_blank')) { $('on-now').textContent = 'Your browser stopped the other tab. Allow this page to open it, then press Put it on again.'; $('setup').scrollIntoView({ block: 'center' }); } return; }
   note(WISH, mixText(ids)); $('wish').hidden = false; $('wish').textContent = `${ids.every((id) => id === ids[0]) ? nameOf(ids[0]) : 'Your mix'} goes on as soon as the script is there.`;
   $('setup').scrollIntoView({ block: 'center', behavior: calm.matches ? 'auto' : 'smooth' });
 }
