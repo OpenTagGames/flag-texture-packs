@@ -1,5 +1,9 @@
 # Release notes
 
+## 1.5.0
+
+- Forty more packs of our own: soft and cute ones, calm ones, exact ones for precise play, and ten of one material each.
+
 ## 1.4.0
 
 - My packs: upload pictures, a folder or a zip file, see the pack on the field, and keep it in your browser. Missing pictures come from a pack you choose. Mixes and painted colors can be kept too.

@@ -2,9 +2,9 @@
 
 [![A ball rolls through five of the packs](media/film.webp)](https://opentaggames.github.io/flag-texture-packs/)
 
-**[Open the gallery](https://opentaggames.github.io/flag-texture-packs/)**: roll a ball in more than a hundred packs, mix their pieces, and put your mix on.
+**[Open the gallery](https://opentaggames.github.io/flag-texture-packs/)**: roll a ball in more than a hundred and fifty packs, mix their pieces, and put your mix on.
 
-Fifty-one packs of our own, free to use and to change, beside the sixty packs that players made for the classic flag game.
+Ninety-one packs of our own, free to use and to change, beside the sixty packs that players made for the classic flag game.
 
 ## Mix your own
 
